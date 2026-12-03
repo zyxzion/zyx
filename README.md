@@ -6,7 +6,7 @@
 
 **在线演示**：<https://ai-production-line.app.workbuddy.host/?sharecode=332NFU2RM5>（免登录，打开即用；链接须带分享码，去掉分享码返回 403）
 
-**源码仓库**：<https://github.com/zyxzion/zyx>　|　**GitHub Pages**：以 `docs/` 为发布目录启用后，地址为 <https://zyxzion.github.io/zyx/>
+**源码仓库**：<https://github.com/zyxzion/zyx>　|　**GitHub Pages**：<https://zyxzion.github.io/zyx/>（`docs/` 壳页内嵌演示）
 
 ---
 
@@ -48,7 +48,7 @@ python ml/eval_rag.py      # 输出 data/rag_eval.json
 
 > 为什么页面必须走 HTTP 而不能双击打开：浏览器对 `file://` 下的 `fetch` 有限制，知识库与指标文件会加载失败。
 >
-> 为什么 GitHub Pages 上放的是 `docs/` 壳页而不是根目录应用：云服务按 **Origin 精确匹配**放行模型调用，应用直接部署到 `*.github.io` 会被 403 拒绝（用伪造 Origin 的请求实测确认）；壳页以 iframe 内嵌原站，模型调用仍从已授权域名发出，因此功能完整。
+> 为什么 GitHub Pages 上放的是 `docs/` 壳页而不是根目录应用：云服务按 **Origin 精确匹配**放行模型调用，应用直接部署到 `*.github.io` 会被 403 拒绝（用伪造 Origin 的请求实测确认）；壳页以 iframe 内嵌原站，模型调用仍从已授权域名发出，因此功能完整。三种组合均实测：`Origin=原站 + Referer=Pages` 通过、`Origin=原站 + 无 Referer` 通过、`Origin=Pages` 返回 403。
 
 ## 二、场景与能力映射
 
