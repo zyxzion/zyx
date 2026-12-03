@@ -4,9 +4,23 @@
     "avg_chars": 165
   },
   "queries": 20,
-  "hit_at_1": 0.9,
+  "baseline": {
+    "name": "关键词（二元组）",
+    "hit_at_1": 0.9,
+    "hit_at_3": 1.0,
+    "mrr": 0.95,
+    "misses": []
+  },
+  "vector": {
+    "name": "向量检索（bge-small-zh-v1.5）",
+    "hit_at_1": 1.0,
+    "hit_at_3": 1.0,
+    "mrr": 1.0,
+    "misses": []
+  },
+  "hit_at_1": 1.0,
   "hit_at_3": 1.0,
-  "mrr": 0.95,
-  "misses": [],
-  "note": "关键词（二元组）检索为演示基线；生产环境应替换为向量检索 + 重排，并在同一标注集上复测 Hit@3。"
+  "mrr": 1.0,
+  "model": "bge-small-zh-v1.5 (q8, 512d)",
+  "note": "向量检索用 bge-small-zh-v1.5 语义向量 + 余弦相似度，与前端浏览器内推理同一份权重；关键词为演示基线，二者在同一 20 条标注集上对比。"
 }

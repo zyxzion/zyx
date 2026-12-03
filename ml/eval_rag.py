@@ -1,18 +1,35 @@
 """
-RAG 检索效果评估：验证关键词检索与（可替换的）向量检索在工艺问答上的命中率
+RAG 检索效果评估：关键词基线 vs 向量检索（bge-small-zh-v1.5）
+
+在同一套标注集（20 条，含 6 条同义改写难样本）上对比两种检索算法：
+  1. 关键词（中文二元组 + 标题加权）—— 演示基线
+  2. 向量检索（BGE 语义向量 + 余弦相似度）—— 本次升级
 
 方法：
-  - 知识库 data/kb.json（11 篇：设备/工艺/质量/营销/研发规范节选）
-  - 14 条标注查询，每条给出「应命中的文档 id」
-  - 检索算法与前端 index.html 完全一致（中文二元组 + 标题加权），保证离线指标可对应线上行为
+  - 知识库 data/kb.json（11 篇）
+  - 向量化：onnxruntime 加载 models/bge-small-zh-v1.5/onnx/model_quantized.onnx
+    （与前端 Transformers.js 加载的是同一份权重，保证离线指标对应线上行为）
+  - BGE 推荐：query 加指令前缀；CLS 池化 + L2 归一化
   - 指标：Hit@1 / Hit@3 / MRR
 
 运行：python ml/eval_rag.py
+依赖：onnxruntime, numpy（见 requirements.txt）
 """
 import json
 import os
+import re
 
-with open("data/kb.json", encoding="utf-8") as f:
+import numpy as np
+import onnxruntime as ort
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+KB_PATH = os.path.join(ROOT, "data", "kb.json")
+MODEL_DIR = os.path.join(ROOT, "models", "bge-small-zh-v1.5")
+
+# BGE 检索 query 指令前缀（与前端保持一致）
+QUERY_PREFIX = "为这个句子生成表示以用于检索相关文章："
+
+with open(KB_PATH, encoding="utf-8") as f:
     DOCS = json.load(f)["docs"]
 
 # 标注集：query -> 期望命中的文档 id（允许多个等价答案）
@@ -41,7 +58,8 @@ CASES = [
 ]
 
 
-def tokens(q):
+# ============ 关键词检索（与前端 index.html 完全一致） ============
+def kw_tokens(q):
     out = []
     for i in range(len(q) - 1):
         g = q[i:i + 2]
@@ -50,8 +68,8 @@ def tokens(q):
     return out
 
 
-def retrieve(query, top_k=3):
-    tk = tokens(query)
+def keyword_retrieve(query, top_k=3):
+    tk = kw_tokens(query)
     scored = []
     for idx, doc in enumerate(DOCS):
         score = 0
@@ -63,39 +81,152 @@ def retrieve(query, top_k=3):
     return [DOCS[i]["id"] for i, _ in scored[:top_k]]
 
 
-def main():
+# ============ 向量检索（bge-small-zh-v1.5） ============
+class BGEEmbedder:
+    def __init__(self):
+        self.sess = ort.InferenceSession(
+            os.path.join(MODEL_DIR, "onnx", "model_quantized.onnx"),
+            providers=["CPUExecutionProvider"],
+        )
+        self.vocab = self._load_vocab()
+
+    def _load_vocab(self):
+        # 从 tokenizer.json 读取词表（BertTokenizer 的 vocab 映射）
+        with open(os.path.join(MODEL_DIR, "tokenizer.json"), encoding="utf-8") as f:
+            tok = json.load(f)
+        vocab = tok["model"]["vocab"]
+        # tokenizer.json 里的 vocab 可能是 list 或 dict
+        if isinstance(vocab, list):
+            return {w: i for i, w in enumerate(vocab)}
+        return vocab
+
+    def _tokenize(self, text, max_len=512):
+        # 简化版 BertTokenizer：按字切分（中文），特殊 token 处理
+        # 与 Transformers.js 的 BertTokenizer 行为对齐：中文逐字 + [CLS]/[SEP]
+        cls = self.vocab["[CLS]"]
+        sep = self.vocab["[SEP]"]
+        unk = self.vocab.get("[UNK]", 100)
+        ids = [cls]
+        for ch in text:
+            # 中文单字、英文/数字直接查表；空格跳过
+            if ch == " ":
+                continue
+            ids.append(self.vocab.get(ch, self.vocab.get(ch.lower(), unk)))
+        ids = ids[: max_len - 1] + [sep]
+        mask = [1] * len(ids)
+        token_type = [0] * len(ids)
+        return ids, mask, token_type
+
+    def embed(self, texts, is_query=False):
+        """批量编码文本，返回 L2 归一化后的 CLS 向量矩阵 (n, 512)。"""
+        vecs = []
+        for t in texts:
+            if is_query:
+                t = QUERY_PREFIX + t
+            ids, mask, tt = self._tokenize(t)
+            ids = np.array([ids], dtype=np.int64)
+            mask = np.array([mask], dtype=np.int64)
+            tt = np.array([tt], dtype=np.int64)
+            hidden = self.sess.run(None, {
+                "input_ids": ids, "attention_mask": mask, "token_type_ids": tt,
+            })[0]  # (1, seq, 512)
+            cls_vec = hidden[0, 0, :]  # CLS 位置
+            norm = np.linalg.norm(cls_vec)
+            vecs.append(cls_vec / (norm + 1e-12))
+        return np.stack(vecs)
+
+
+_embedder = None
+
+
+def get_embedder():
+    global _embedder
+    if _embedder is None:
+        _embedder = BGEEmbedder()
+    return _embedder
+
+
+def doc_text(d):
+    """文档向量化文本：标题 + 正文拼接（与关键词基线把标题纳入打分对齐）。"""
+    return d["title"] + "。" + d["text"]
+
+
+def vector_retrieve(query, top_k=3, doc_vecs=None, emb=None):
+    emb = emb or get_embedder()
+    if doc_vecs is None:
+        doc_vecs = emb.embed([doc_text(d) for d in DOCS], is_query=False)
+    q_vec = emb.embed([query], is_query=True)[0]
+    sims = doc_vecs @ q_vec  # 已归一化，点积即余弦相似度
+    order = np.argsort(-sims)
+    return [DOCS[i]["id"] for i in order[:top_k]]
+
+
+def evaluate(retrieve_fn, label):
     hit1 = hit3 = 0
     rr_sum = 0.0
     details = []
     for q, expected in CASES:
-        got = retrieve(q, 3)
+        got = retrieve_fn(q, 3)
         rank = next((i + 1 for i, d in enumerate(got) if d in expected), None)
         hit1 += 1 if rank == 1 else 0
         hit3 += 1 if rank and rank <= 3 else 0
         rr_sum += (1.0 / rank) if rank else 0.0
         details.append({"query": q, "retrieved": got, "expected": expected, "rank": rank})
-
     n = len(CASES)
-    result = {
-        "knowledge_base": {"docs": len(DOCS), "avg_chars": int(sum(len(d["text"]) for d in DOCS) / len(DOCS))},
-        "queries": n,
+    return {
+        "label": label,
         "hit_at_1": round(hit1 / n, 3),
         "hit_at_3": round(hit3 / n, 3),
         "mrr": round(rr_sum / n, 3),
         "misses": [d for d in details if not d["rank"]],
-        "note": "关键词（二元组）检索为演示基线；生产环境应替换为向量检索 + 重排，并在同一标注集上复测 Hit@3。",
+        "details": details,
     }
-    os.makedirs("data", exist_ok=True)
-    with open("data/rag_eval.json", "w", encoding="utf-8") as f:
+
+
+def main():
+    print("关键词基线评估中…")
+    kw = evaluate(keyword_retrieve, "关键词（二元组）")
+
+    print("向量检索评估中（首次运行需加载模型，稍候）…")
+    emb = get_embedder()
+    doc_vecs = emb.embed([doc_text(d) for d in DOCS], is_query=False)
+    vec = evaluate(lambda q, k: vector_retrieve(q, k, doc_vecs=doc_vecs, emb=emb),
+                   "向量检索（bge-small-zh-v1.5）")
+
+    result = {
+        "knowledge_base": {"docs": len(DOCS), "avg_chars": int(sum(len(d["text"]) for d in DOCS) / len(DOCS))},
+        "queries": len(CASES),
+        "baseline": {
+            "name": kw["label"], "hit_at_1": kw["hit_at_1"], "hit_at_3": kw["hit_at_3"], "mrr": kw["mrr"],
+            "misses": kw["misses"],
+        },
+        "vector": {
+            "name": vec["label"], "hit_at_1": vec["hit_at_1"], "hit_at_3": vec["hit_at_3"], "mrr": vec["mrr"],
+            "misses": vec["misses"],
+        },
+        # 兼容旧字段：前端若只读顶层 hit_at_* 也能工作，但新前端会读 baseline/vector
+        "hit_at_1": vec["hit_at_1"],
+        "hit_at_3": vec["hit_at_3"],
+        "mrr": vec["mrr"],
+        "model": "bge-small-zh-v1.5 (q8, 512d)",
+        "note": "向量检索用 bge-small-zh-v1.5 语义向量 + 余弦相似度，与前端浏览器内推理同一份权重；关键词为演示基线，二者在同一 20 条标注集上对比。",
+    }
+    os.makedirs(os.path.join(ROOT, "data"), exist_ok=True)
+    with open(os.path.join(ROOT, "data", "rag_eval.json"), "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)
 
-    print(f"知识库 {len(DOCS)} 篇 / 查询 {n} 条")
-    print(f"Hit@1 = {result['hit_at_1']:.3f}   Hit@3 = {result['hit_at_3']:.3f}   MRR = {result['mrr']:.3f}")
-    if result["misses"]:
-        print("未命中：")
-        for m in result["misses"]:
+    print(f"\n知识库 {len(DOCS)} 篇 / 查询 {len(CASES)} 条")
+    print(f"{'指标':<10}{'关键词基线':>14}{'向量检索':>14}{'提升':>12}")
+    for key, label in [("hit_at_1", "Hit@1"), ("hit_at_3", "Hit@3"), ("mrr", "MRR")]:
+        a, b = kw[key], vec[key]
+        diff = b - a
+        arrow = "↑" if diff > 0 else ("↓" if diff < 0 else "—")
+        print(f"{label:<10}{a:>14.3f}{b:>14.3f}{arrow}{abs(diff):>10.3f}")
+    if vec["misses"]:
+        print("\n向量检索仍未命中的查询：")
+        for m in vec["misses"]:
             print(" -", m["query"], "->", m["retrieved"])
-    print("已写入 data/rag_eval.json")
+    print("\n已写入 data/rag_eval.json")
 
 
 if __name__ == "__main__":

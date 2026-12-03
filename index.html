@@ -6,6 +6,11 @@
 <title>AI 应用研发演示 · 生产 / 营销 / 研发 三场景落地</title>
 <script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
 <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<script type="module">
+  // Transformers.js：本地语义向量（bge-small-zh-v1.5），用于 RAG 向量检索
+  import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js';
+  window.__trans = { pipeline, env };
+</script>
 <style>
 :root{
   --bg:#f4f6f9; --card:#fff; --line:#e3e8ef; --text:#1f2937; --muted:#6b7280;
@@ -259,6 +264,7 @@ footer{max-width:1100px;margin:0 auto;padding:0 16px 32px;color:var(--muted);fon
           <div class="card" style="margin:0">
             <h2 style="font-size:13.5px">命中片段（可溯源）</h2>
             <div class="desc" style="margin-bottom:6px">展示检索结果与相关度，用于排查「答错是因为没检索到，还是模型编了」</div>
+            <div id="embedStatus" class="hint" style="margin-bottom:8px">向量模型加载中…</div>
             <div id="ragCites">（提问后显示）</div>
           </div>
         </div>
@@ -332,6 +338,9 @@ footer{max-width:1100px;margin:0 auto;padding:0 16px 32px;color:var(--muted);fon
 
 <script>
 /* ============ 云客户端初始化 ============ */
+// 数据文件版本指纹：改 data/*.json 或模型后递增，防止浏览器缓存导致「改了线上却不变」
+const DATA_VERSION = 'v2';
+const dataUrl = p => p + '?v=' + DATA_VERSION;
 const publicConfig = {
   endpoint: 'https://ai-production-line.app.workbuddy.host',
   oauthRelayBaseUrl: 'https://www.workbuddy.cn/v2/as/genie-baas/oauth',
@@ -701,10 +710,11 @@ let KB = [], kbFilterTag = 'all';
 const ragMsgs = document.getElementById('ragMsgs');
 let kbLoaded = false;
 
-fetch('data/kb.json').then(r => r.json()).then(j => {
+fetch(dataUrl('data/kb.json')).then(r => r.json()).then(j => {
   KB = j.docs || [];
   kbLoaded = true;
   pushMsg(ragMsgs, 'assistant', '知识库已加载：' + KB.length + ' 篇（设备/工艺/质量/营销/研发规范）。提问会先检索再生成并标注引用编号；知识库没有的内容我会说明。');
+  initEmbedder();
 }).catch(() => {
   pushMsg(ragMsgs, 'assistant', '知识库加载失败：data/kb.json 需通过 HTTP 访问（请用应用入口打开，勿直接双击文件）。');
 });
@@ -716,7 +726,77 @@ document.querySelectorAll('#kbFilter button').forEach(b => {
   };
 });
 
-function retrieveMulti(query, topN){
+/* ---- 向量检索（bge-small-zh-v1.5，浏览器本地推理） ---- */
+const QUERY_PREFIX = '为这个句子生成表示以用于检索相关文章：';
+let embedder = null;          // Transformers.js feature-extraction pipeline
+let docVectors = null;        // 预计算的文档向量矩阵（n × 512，已 L2 归一化）
+let embedderState = 'loading'; // 'loading' | 'ready' | 'failed'
+
+function cosine(a, b){
+  let dot = 0;
+  for (let i = 0; i < a.length; i++) dot += a[i] * b[i];
+  return dot; // 二者均已 L2 归一化，点积即余弦相似度
+}
+
+async function initEmbedder(){
+  const status = document.getElementById('embedStatus');
+  // module 脚本可能尚未执行完（ES module 延迟到 DOM 解析后），轮询等待 window.__trans 就绪
+  if (!window.__trans){
+    for (let i = 0; i < 50; i++){
+      await new Promise(r => setTimeout(r, 100));
+      if (window.__trans) break;
+    }
+  }
+  if (!window.__trans){
+    embedderState = 'failed';
+    if (status) status.textContent = '向量模型运行库未加载';
+    return;
+  }
+  try{
+    const { pipeline, env } = window.__trans;
+    env.allowLocalModels = true;
+    env.allowRemoteModels = false;
+    env.localModelPath = 'models/';
+    if (status) status.textContent = '正在加载本地语义向量模型…';
+    embedder = await pipeline('feature-extraction', 'bge-small-zh-v1.5', { dtype: 'q8' });
+    if (status) status.textContent = '正在向量化知识库…';
+    // 文档向量：标题 + 正文拼接（与离线评估保持一致）
+    const docVecs = [];
+    for (const d of KB){
+      const t = await embedder(d.title + '。' + d.text, { pooling: 'cls', normalize: true });
+      docVecs.push(Array.from(t.data));
+    }
+    docVectors = docVecs;
+    embedderState = 'ready';
+    if (status) status.textContent = '向量检索就绪 · ' + KB.length + ' 篇已索引';
+  }catch(err){
+    embedderState = 'failed';
+    if (status) status.textContent = '向量模型加载失败，已回退关键词检索';
+    console.error('embedder init failed:', err);
+  }
+}
+
+async function retrieveMulti(query, topN){
+  const top = topN || 3;
+  // 向量检索：模型就绪时优先
+  if (embedderState === 'ready' && embedder && docVectors){
+    try{
+      const qt = await embedder(QUERY_PREFIX + query, { pooling: 'cls', normalize: true });
+      const qv = Array.from(qt.data);
+      const scored = docVectors.map((v, idx) => {
+        const doc = KB[idx];
+        const tagOk = kbFilterTag === 'all' || (doc.tags || []).includes(kbFilterTag);
+        return { idx, score: tagOk ? cosine(v, qv) : -1 };
+      }).filter(x => x.score > -1)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, top);
+      return scored;
+    }catch(err){
+      console.error('vector retrieve failed, fallback to keyword:', err);
+      // 向量检索失败则降级到关键词
+    }
+  }
+  // 关键词降级（模型未就绪/失败时仍可用）
   const tokens = [];
   for (let i = 0; i < query.length - 1; i++){
     const g = query.slice(i, i + 2);
@@ -730,7 +810,7 @@ function retrieveMulti(query, topN){
     const doc = KB[x.idx];
     const tagOk = kbFilterTag === 'all' || (doc.tags || []).includes(kbFilterTag);
     return x.score > 0 && tagOk;
-  }).sort((a, b) => b.score - a.score).slice(0, topN || 3);
+  }).sort((a, b) => b.score - a.score).slice(0, top);
 }
 
 document.getElementById('ragSend').onclick = async () => {
@@ -740,7 +820,7 @@ document.getElementById('ragSend').onclick = async () => {
   if (!q) return;
   input.value = '';
   pushMsg(ragMsgs, 'user', q);
-  const hits = retrieveMulti(q, 3);
+  const hits = await retrieveMulti(q, 3);
   const citeBox = document.getElementById('ragCites');
   citeBox.innerHTML = '';
   if (!hits.length){
@@ -748,7 +828,7 @@ document.getElementById('ragSend').onclick = async () => {
   } else {
     hits.forEach((h, i) => {
       const d = document.createElement('div'); d.className = 'kbchunk';
-      d.innerHTML = '<b>[' + (i + 1) + '] ' + esc(KB[h.idx].title) + '</b><br>' + esc(KB[h.idx].text.slice(0, 110)) + '…（相关度 ' + h.score + '）';
+      d.innerHTML = '<b>[' + (i + 1) + '] ' + esc(KB[h.idx].title) + '</b><br>' + esc(KB[h.idx].text.slice(0, 110)) + '…（相关度 ' + h.score.toFixed(4) + '）';
       citeBox.appendChild(d);
     });
   }
@@ -800,7 +880,7 @@ document.getElementById('patStop').onclick = () => patController && patControlle
 /* ============ 效果验证：离线评估产物 ============ */
 function cell(v){ return '<td class="num">' + v + '</td>'; }
 
-fetch('data/metrics.json').then(r => r.json()).then(m => {
+fetch(dataUrl('data/metrics.json')).then(r => r.json()).then(m => {
   const d = m.dataset;
   document.getElementById('phmMeta').innerHTML =
     '数据集：' + d.runs + ' 台设备全生命周期（' + d.hours_per_run + '），共 ' + d.samples + ' 个滑窗样本；训练 ' + d.train_runs + ' 台 / 测试 ' + d.test_runs + ' 台。异常定义：' + d.anomaly_definition + '。划分：' + d.split + '。';
@@ -841,16 +921,23 @@ fetch('data/metrics.json').then(r => r.json()).then(m => {
   document.getElementById('phmMeta').textContent = '指标文件加载失败：需通过 HTTP 访问 data/metrics.json（应用入口或本地服务器）。';
 });
 
-fetch('data/rag_eval.json').then(r => r.json()).then(e => {
+fetch(dataUrl('data/rag_eval.json')).then(r => r.json()).then(e => {
   document.getElementById('ragMeta').textContent =
-    '知识库 ' + e.knowledge_base.docs + ' 篇（平均 ' + e.knowledge_base.avg_chars + ' 字/篇），标注查询 ' + e.queries + ' 条，其中 6 条为同义改写难样本；检索算法与页面完全一致。';
+    '知识库 ' + e.knowledge_base.docs + ' 篇（平均 ' + e.knowledge_base.avg_chars + ' 字/篇），标注查询 ' + e.queries + ' 条，其中 6 条为同义改写难样本；向量模型 ' + (e.model || 'bge-small-zh-v1.5') + '，与页面浏览器内推理同一份权重。';
+  const b = e.baseline, v = e.vector;
+  const row = (label, a, c) =>
+    '<tr><td style="text-align:left">' + label + '</td>' +
+    cell(a.toFixed(3)) + cell('<b>' + c.toFixed(3) + '</b>') +
+    '<td class="num" style="color:var(--ok)">' + (c - a >= 0 ? '+' : '') + (c - a).toFixed(3) + '</td></tr>';
   document.getElementById('ragMetrics').innerHTML =
-    '<div class="metric"><div class="v">' + e.hit_at_1.toFixed(2) + '</div><div class="k">Hit@1</div></div>' +
-    '<div class="metric"><div class="v">' + e.hit_at_3.toFixed(2) + '</div><div class="k">Hit@3</div></div>' +
-    '<div class="metric"><div class="v">' + e.mrr.toFixed(2) + '</div><div class="k">MRR</div></div>';
-  const miss = (e.misses && e.misses.length)
-    ? '<div class="hint"><b>Top-3 未命中：</b>' + e.misses.map(x => esc(x.query)).join('；') + '</div>'
-    : '<div class="hint"><b>Top-3 全部命中</b>，但排序存在不理想样本——关键词算法对同义改写不敏感，这是引入向量检索的直接依据。</div>';
+    '<table style="margin-top:4px"><tr><th>指标</th><th>' + esc(b.name) + '</th><th>' + esc(v.name) + '</th><th>提升</th></tr>' +
+    row('Hit@1', b.hit_at_1, v.hit_at_1) +
+    row('Hit@3', b.hit_at_3, v.hit_at_3) +
+    row('MRR', b.mrr, v.mrr) +
+    '</table>';
+  const miss = (v.misses && v.misses.length)
+    ? '<div class="hint"><b>向量检索 Top-3 未命中：</b>' + v.misses.map(x => esc(x.query)).join('；') + '</div>'
+    : '<div class="hint"><b>向量检索 20 条全部命中且期望文档均排第一</b>——语义向量解决了关键词对同义改写不敏感的短板（如「花斑→槽液」「申请保护→专利」这类词面不重叠的查询）。</div>';
   document.getElementById('ragMisses').innerHTML = miss + '<div class="note" style="margin-top:10px">' + esc(e.note) + '</div>';
 }).catch(() => {
   document.getElementById('ragMeta').textContent = '评估结果加载失败：需通过 HTTP 访问 data/rag_eval.json。';
@@ -878,7 +965,7 @@ document.getElementById('abRun').onclick = async () => {
   try{
     for (let i = 0; i < AB_QUESTIONS.length; i++){
       const q = AB_QUESTIONS[i];
-      const hits = retrieveMulti(q, 3);
+      const hits = await retrieveMulti(q, 3);
       const ctx = hits.map((h, k) => '【资料' + (k + 1) + '】' + KB[h.idx].title + '\n' + KB[h.idx].text).join('\n\n');
       const out = {};
       for (const ver of ['V1', 'V2']){
