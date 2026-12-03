@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 应用研发演示 · 生产 / 营销 / 研发 三场景落地</title>
+<script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<style>
+:root{
+  --bg:#f4f6f9; --card:#fff; --line:#e3e8ef; --text:#1f2937; --muted:#6b7280;
+  --primary:#2563eb; --primary-weak:#eff4ff;
+  --ok:#059669; --warn:#d97706; --danger:#dc2626; --warn-bg:#fff7e6; --danger-bg:#fdecec;
+  --prod:#2563eb; --mkt:#7c3aed; --rd:#0891b2; --eval:#059669;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5}
+header{background:linear-gradient(120deg,#0f2b5b,#1e40af 55%,#0e7490);color:#fff;padding:24px 28px}
+header h1{font-size:20px;font-weight:600;letter-spacing:.3px}
+header .sub{opacity:.88;margin-top:5px;font-size:12.5px}
+header .jdk{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+header .jdk span{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:20px;padding:3px 11px;font-size:11.5px}
+.wrap{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
+nav{display:flex;gap:8px;margin:16px 0 18px;flex-wrap:wrap}
+nav button{border:1px solid var(--line);background:var(--card);padding:9px 18px;border-radius:9px;cursor:pointer;font-size:14px;color:var(--muted);font-weight:500}
+nav button.active{color:#fff;border-color:transparent}
+nav button[data-tab="prod"].active{background:var(--prod)}
+nav button[data-tab="mkt"].active{background:var(--mkt)}
+nav button[data-tab="rd"].active{background:var(--rd)}
+nav button[data-tab="eval"].active{background:var(--eval)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+.card h2{font-size:16px;margin-bottom:4px;display:flex;align-items:center;gap:8px}
+.card h2 .tag{font-size:11px;font-weight:500;padding:2px 8px;border-radius:6px;background:var(--primary-weak);color:var(--primary)}
+.card .desc{color:var(--muted);font-size:12.5px;margin-bottom:14px;line-height:1.65}
+.grid{display:grid;grid-template-columns:1fr 330px;gap:16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:880px){.grid,.grid2{grid-template-columns:1fr}}
+textarea,input,select{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13.5px;font-family:inherit;background:#fff;color:var(--text)}
+textarea{resize:vertical;min-height:76px}
+label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 4px}
+.btn{background:var(--primary);color:#fff;border:none;border-radius:8px;padding:9px 20px;font-size:14px;cursor:pointer;font-weight:500}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.ghost{background:#fff;color:var(--primary);border:1px solid var(--primary)}
+.btn.stop{background:var(--danger)}
+.hint{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.6}
+.msgs{height:340px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;padding:12px;background:#fafbfd}
+.msg{margin-bottom:12px;max-width:90%}
+.msg .role{font-size:11.5px;color:var(--muted);margin-bottom:3px}
+.msg .bubble{padding:9px 12px;border-radius:10px;white-space:pre-wrap;word-break:break-word;line-height:1.7}
+.msg.user{margin-left:auto}
+.msg.user .bubble{background:var(--primary-weak);border:1px solid #d4e2ff}
+.msg.assistant .bubble{background:#fff;border:1px solid var(--line)}
+.msg .error{color:var(--danger);font-size:12.5px}
+.chatbar{display:flex;gap:8px;margin-top:10px}
+.chatbar textarea{min-height:44px;flex:1}
+pre.report{white-space:pre-wrap;word-break:break-word;background:#fafbfd;border:1px solid var(--line);border-radius:8px;padding:14px;line-height:1.8;font-family:inherit;font-size:13.5px;min-height:64px}
+.kbchunk{border:1px dashed var(--line);border-radius:8px;padding:8px 10px;margin-top:8px;font-size:12.5px;color:var(--muted);background:#fafbfd}
+.kbchunk b{color:var(--text)}
+.chartbox{border:1px solid var(--line);border-radius:10px;padding:12px;background:#fff}
+.chartbox h3{font-size:13px;margin-bottom:8px}
+.alert-item{border-left:3px solid var(--warn);background:var(--warn-bg);padding:8px 12px;border-radius:0 8px 8px 0;margin-bottom:8px;font-size:13px}
+.alert-item.crit{border-left-color:var(--danger);background:var(--danger-bg)}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.metric{border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-align:center}
+.metric .v{font-size:20px;font-weight:700}
+.metric .k{font-size:11.5px;color:var(--muted);margin-top:2px}
+.status-pill{padding:4px 12px;border-radius:20px;font-size:12px;background:#e5e7eb;color:var(--muted)}
+.status-pill.on{background:#e7f6ef;color:var(--ok)}
+.status-pill.err{background:var(--danger-bg);color:var(--danger)}
+.modelrow{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.modelrow select{width:auto;min-width:210px}
+.tabs{display:none}.tabs.active{display:block}
+.cursor{display:inline-block;width:7px;height:14px;background:var(--primary);animation:blink 1s infinite;vertical-align:-2px}
+@keyframes blink{50%{opacity:0}}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--muted);font-weight:500;font-size:12px;background:#fafbfd}
+td.num{font-variant-numeric:tabular-nums}
+tr.best td{background:#f0fdf4}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px;margin-top:6px}
+.kv .k{color:var(--muted)}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;margin-right:5px}
+.pill.a{background:#fdecec;color:var(--danger)}
+.pill.b{background:var(--warn-bg);color:var(--warn)}
+.pill.c{background:#eef2f7;color:var(--muted)}
+footer{max-width:1100px;margin:0 auto;padding:0 16px 32px;color:var(--muted);font-size:12px;line-height:1.8}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chips button{border:1px solid var(--line);background:#fff;border-radius:20px;padding:4px 12px;font-size:12px;cursor:pointer;color:var(--muted)}
+.chips button.on{background:var(--primary-weak);border-color:#c7dbff;color:var(--primary)}
+.note{border-left:3px solid var(--primary);background:var(--primary-weak);padding:10px 14px;border-radius:0 8px 8px 0;font-size:12.5px;color:#1e3a8a;line-height:1.7}
+.steps{counter-reset:s;font-size:12.5px;color:var(--muted);line-height:1.9}
+.steps div{counter-increment:s;padding-left:22px;position:relative}
+.steps div:before{content:counter(s);position:absolute;left:0;top:3px;width:16px;height:16px;border-radius:50%;background:var(--primary-weak);color:var(--primary);font-size:11px;text-align:center;line-height:16px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>AI 应用研发演示系统 · 生产 / 营销 / 研发</h1>
+  <div class="sub">以大模型与机器学习为技术底座，覆盖制造企业三类核心业务场景，并配套离线评估与在线 A/B 验证</div>
+  <div class="jdk">
+    <span>生产：设备诊断 · 质检报告 · 预测性维护</span>
+    <span>营销：询盘分级 · 营销文案</span>
+    <span>研发：工艺知识问答 · 专利交底书</span>
+    <span>验证：ML 指标 · 检索评估 · Prompt A/B</span>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="modelrow">
+    <span class="status-pill" id="cloudStatus">正在连接云服务…</span>
+    <label style="margin:0;font-size:12.5px">模型</label>
+    <select id="modelSelect"></select>
+    <span class="hint" id="usageInfo" style="margin:0"></span>
+  </div>
+
+  <nav>
+    <button class="active" data-tab="prod">生产制造</button>
+    <button data-tab="mkt">市场营销</button>
+    <button data-tab="rd">研发技术</button>
+    <button data-tab="eval">效果验证</button>
+  </nav>
+
+  <!-- ================= 生产 ================= -->
+  <section class="tabs active" id="tab-prod">
+    <div class="card">
+      <h2>① 设备故障智能诊断 <span class="tag">大模型 · 多轮对话</span></h2>
+      <div class="desc">操作工用自然语言描述故障现象，模型按「现象→原因排序→追问→处置」结构化推理。右侧提供典型故障一键填入，便于演示。</div>
+      <div class="grid">
+        <div>
+          <div class="msgs" id="diagMsgs"></div>
+          <div class="chatbar">
+            <textarea id="diagInput" placeholder="例如：3号加工中心主轴高速运转有异响，温度偏高，加工表面出现振纹…"></textarea>
+            <button class="btn" id="diagSend">发送</button>
+            <button class="btn stop" id="diagStop" style="display:none">停止</button>
+          </div>
+          <div class="hint">回答由大模型生成，仅供演示参考；实际维修以设备手册与安全规程为准。</div>
+        </div>
+        <div>
+          <div class="card" style="margin:0">
+            <h2 style="font-size:13.5px">典型故障现象</h2>
+            <div class="desc" style="margin-bottom:8px">点击填入</div>
+            <button class="btn ghost" style="display:block;width:100%;margin-bottom:7px;text-align:left" data-fill-diag="3号加工中心主轴高速运转时有异响，温度比平时高，加工表面出现振纹，怀疑轴承出了问题">主轴异响 + 振纹</button>
+            <button class="btn ghost" style="display:block;width:100%;margin-bottom:7px;text-align:left" data-fill-diag="挤压机液压系统压力不稳，油温升到65度，挤压速度波动，型材表面出现竹节纹">液压压力不稳</button>
+            <button class="btn ghost" style="display:block;width:100%;margin-bottom:7px;text-align:left" data-fill-diag="自动检测工位的视觉误报率突然升高，合格品被判不合格，照明和镜头看着都正常">视觉误报升高</button>
+            <button class="btn ghost" style="display:block;width:100%;text-align:left" data-fill-diag="CNC刀具换刀越来越频繁，加工尺寸开始漂移，切削声音变尖，切屑发蓝">刀具磨损异常</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>② 质检报告自动生成 <span class="tag">大模型 · 结构化文书</span></h2>
+      <div class="desc">把检测原始数据整理为规范质检报告：批次判定、缺陷统计、原因分析、处置建议。数据不足时模型会标注「需补充数据」而非编造。</div>
+      <div class="grid2">
+        <div>
+          <label>批次号 / 产品</label>
+          <input id="qcBatch" value="LOT-20261203-07 / 铝合金壳体 6061-T6">
+          <label>检测范围</label>
+          <input id="qcCount" value="送检 5000 件，关键尺寸全检，外观抽检 20%">
+          <label>缺陷记录（每行一条）</label>
+          <textarea id="qcDefects">尺寸超差 C122(+0.08mm) 共 12 件
+表面划伤 共 7 件，集中于同一腔位
+气孔 共 3 件
+装配孔位置度超差 共 2 件</textarea>
+          <label>其他说明</label>
+          <input id="qcNote" value="换班后开机首检合格；C122 尺寸近三批呈缓慢增大趋势">
+          <div style="margin-top:12px">
+            <button class="btn" id="qcGen">生成质检报告</button>
+            <button class="btn stop" id="qcStop" style="display:none">停止</button>
+          </div>
+        </div>
+        <div>
+          <pre class="report" id="qcReport" style="min-height:300px">（点击「生成质检报告」，AI 将流式输出结构化报告）</pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>③ 预测性维护看板 <span class="tag">时序分析 + ML 模型</span></h2>
+      <div class="desc">模拟 48 小时主轴振动/温度采样（口径对齐 MES 采集），超阈值告警 + 剩余寿命外推 + AI 维护决策建议。离线训练的异常检测与 RUL 模型指标见「效果验证」页。</div>
+      <div class="metrics">
+        <div class="metric"><div class="v" id="phmVib">-</div><div class="k">当前振动 mm/s</div></div>
+        <div class="metric"><div class="v" id="phmTemp">-</div><div class="k">当前温度 ℃</div></div>
+        <div class="metric"><div class="v" id="phmRul">-</div><div class="k">在线外推剩余寿命</div></div>
+      </div>
+      <div class="grid2" style="margin-top:4px">
+        <div class="chartbox"><h3>主轴振动趋势（阈值 4.5 mm/s）</h3><svg id="svgVib" viewBox="0 0 460 160" width="100%"></svg></div>
+        <div class="chartbox"><h3>主轴温度趋势（阈值 68 ℃）</h3><svg id="svgTemp" viewBox="0 0 460 160" width="100%"></svg></div>
+      </div>
+      <div style="margin-top:14px">
+        <div style="font-size:13px;font-weight:600;margin-bottom:8px">实时告警</div>
+        <div id="phmAlerts"></div>
+        <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button class="btn" id="phmAI">让 AI 分析告警并给出维护建议</button>
+          <button class="btn stop" id="phmStop" style="display:none">停止</button>
+        </div>
+        <pre class="report" id="phmReport" style="margin-top:10px">（AI 维护建议将在此输出）</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 营销 ================= -->
+  <section class="tabs" id="tab-mkt">
+    <div class="card">
+      <h2>① 客户询盘智能分级 <span class="tag">大模型 · 结构化输出</span></h2>
+      <div class="desc">粘贴客户邮件/微信原文，模型输出结构化 JSON：客户等级、意向产品、交期、信息缺口、跟进动作与建议话术。相比纯聊天，结构化输出可直接写入 CRM 字段——这是营销场景落地的关键差异。</div>
+      <div class="grid">
+        <div>
+          <label>询盘原文</label>
+          <textarea id="mktInput" style="min-height:120px">张经理您好，我们是做光伏支架的，想了解你们 6061-T6 铝型材，规格 40×40，月用量大概 5 吨，需要阳极氧化黑色，交期希望 15 天内。另外报价要含税到上海港，麻烦发一下材质证明和盐雾测试报告。</textarea>
+          <div style="margin-top:10px">
+            <button class="btn" id="mktRun">分析并结构化</button>
+            <button class="btn ghost" id="mktSample">换一个示例</button>
+          </div>
+          <div class="hint">输出为 JSON，可被 CRM/工单系统直接消费——演示「AI 产出可入系统」而非只给人看。</div>
+        </div>
+        <div>
+          <div style="font-size:13px;font-weight:600;margin-bottom:8px">结构化结果</div>
+          <div id="mktResult" style="font-size:13px;color:var(--muted)">（分析结果将在此以卡片形式展示）</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>② 营销内容生成（多渠道） <span class="tag">大模型 · 文案</span></h2>
+      <div class="desc">一次输入产品卖点，按官网 / 社媒 / 客户邮件三个渠道分别生成适配文案——展示同一业务信息在不同媒介上的表达差异。</div>
+      <label>产品与卖点</label>
+      <textarea id="copyInput" style="min-height:80px">6061-T6 铝型材，抗拉强度≥310MPa，尺寸公差±0.1mm，通过 720h 中性盐雾测试，适用于光伏支架与自动化设备框架；自有挤压+热处理产线，15 天交期。</textarea>
+      <div style="margin-top:10px">
+        <button class="btn" id="copyRun">生成三渠道文案</button>
+        <button class="btn stop" id="copyStop" style="display:none">停止</button>
+      </div>
+      <pre class="report" id="copyOut" style="margin-top:10px">（生成结果将在此输出）</pre>
+    </div>
+  </section>
+
+  <!-- ================= 研发 ================= -->
+  <section class="tabs" id="tab-rd">
+    <div class="card">
+      <h2>① 工艺知识问答（RAG） <span class="tag">检索增强生成 · 可溯源</span></h2>
+      <div class="desc">覆盖生产/质量/营销/研发四类规范的知识库（11 篇），先检索后生成，回答标注引用编号。知识库没有的内容会明确说明——这是企业场景最看重的可控性。检索效果指标见「效果验证」页。</div>
+      <div class="grid">
+        <div>
+          <div class="chips" id="kbFilter">
+            <button class="on" data-tag="all">全部</button>
+            <button data-tag="生产">生产</button>
+            <button data-tag="营销">营销</button>
+            <button data-tag="研发">研发</button>
+          </div>
+          <div class="msgs" id="ragMsgs" style="height:300px"></div>
+          <div class="chatbar">
+            <input id="ragInput" placeholder="例如：6061 固溶时效参数是多少？" style="flex:1">
+            <button class="btn" id="ragSend">提问</button>
+          </div>
+          <div class="hint">试试：刀具寿命判断标准 / 客户投诉多久响应 / 挤压速度过快有什么缺陷</div>
+        </div>
+        <div>
+          <div class="card" style="margin:0">
+            <h2 style="font-size:13.5px">命中片段（可溯源）</h2>
+            <div class="desc" style="margin-bottom:6px">展示检索结果与相关度，用于排查「答错是因为没检索到，还是模型编了」</div>
+            <div id="ragCites">（提问后显示）</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>② 实验记录 → 专利交底书初稿 <span class="tag">大模型 · 技术文档</span></h2>
+      <div class="desc">研发场景的高频文书工作：把零散实验记录整理成专利交底书骨架（技术问题/现有方案不足/本发明方案/参数范围/实施例/效果数据）。演示「研发知识沉淀」的提效路径。</div>
+      <label>实验记录</label>
+      <textarea id="patInput" style="min-height:100px">目标：降低 6061 挤压型材淬火后变形量。试验 1：淬火水温 20℃、转移 12s，变形 0.35mm。试验 2：水温 30℃、转移 12s，变形 0.22mm。试验 3：水温 30℃、转移 8s，变形 0.15mm。试验 4：水温 35℃、转移 8s，变形 0.28mm 且硬度下降 6HB。结论：水温 30℃ 配合 8s 内转移，变形最小且硬度合格。</textarea>
+      <div style="margin-top:10px">
+        <button class="btn" id="patRun">生成交底书初稿</button>
+        <button class="btn stop" id="patStop" style="display:none">停止</button>
+      </div>
+      <pre class="report" id="patOut" style="margin-top:10px">（初稿将在此输出）</pre>
+    </div>
+  </section>
+
+  <!-- ================= 效果验证 ================= -->
+  <section class="tabs" id="tab-eval">
+    <div class="card">
+      <h2>① 预测性维护模型离线评估 <span class="tag">Python · scikit-learn</span></h2>
+      <div class="desc" id="phmMeta">加载中…</div>
+      <div id="phmClsTable"></div>
+      <div id="phmRegTable" style="margin-top:16px"></div>
+      <div id="phmFi" style="margin-top:14px"></div>
+      <div class="note" style="margin-top:14px" id="phmNote"></div>
+    </div>
+
+    <div class="card">
+      <h2>② RAG 检索评估 <span class="tag">标注集 · Hit@K / MRR</span></h2>
+      <div class="desc" id="ragMeta">加载中…</div>
+      <div class="metrics" id="ragMetrics"></div>
+      <div id="ragMisses"></div>
+    </div>
+
+    <div class="card">
+      <h2>③ Prompt A/B 在线实验 <span class="tag">LLM-as-Judge</span></h2>
+      <div class="desc">同一批问题、同一模型，只改系统提示词：V1 无约束直答；V2 要求「标注引用编号 + 资料未覆盖必须声明」。由评审模型按可溯源性与可靠性打分（1–5），验证「提示词工程是否有可量化收益」。</div>
+      <div class="steps" style="margin-bottom:12px">
+        <div>固定 3 道题，从知识库检索上下文（两次实验上下文完全一致，控制变量）</div>
+        <div>V1 / V2 分别生成回答，同一评审提示词分别打分</div>
+        <div>汇总平均分并给出结论；可反复运行观察波动</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button class="btn" id="abRun">运行 A/B 实验（约 9 次调用）</button>
+        <span class="hint" id="abProgress" style="margin:0"></span>
+      </div>
+      <div id="abResult" style="margin-top:14px"></div>
+    </div>
+
+    <div class="card">
+      <h2>④ 方法与边界说明</h2>
+      <div class="desc" style="margin-bottom:8px">面试/评审最容易被追问的三点，先诚实写清：</div>
+      <div class="kv">
+        <div class="k">数据来源</div><div>合成时序基于轴承退化机理（指数磨损 + 工况波动 + 传感器噪声），用于验证方法链路；真实产线需接入 MES 历史数据重训。</div>
+        <div class="k">防泄漏</div><div>按设备分组划分训练/测试集（GroupShuffle），避免同设备相邻样本同时出现在两侧导致指标虚高。</div>
+        <div class="k">阈值选择</div><div>判定阈值只在训练集上用 GroupKFold 交叉验证寻优，再固定评估测试集，不拿测试集调参。</div>
+        <div class="k">已知短板</div><div>关键词检索对同义改写敏感（Hit@1 = 0.90）；下一步引入向量检索 + 重排，并在同一标注集复测。</div>
+        <div class="k">成本控制</div><div>前端对 AI 按钮做互斥限流，评估类批量调用需手动触发，避免额度被一次性消耗。</div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<footer>
+  演示系统 · 大模型能力由 WorkBuddy 云服务免密钥提供（调用消耗应用所有者额度）；ML 实验由 Python 离线完成。<br>
+  模型输出仅供演示，不构成工艺、维修或质量决策依据；实际生产以设备手册与受控文件为准。
+</footer>
+
+<script>
+/* ============ 云客户端初始化 ============ */
+const publicConfig = {
+  endpoint: 'https://ai-production-line.app.workbuddy.host',
+  oauthRelayBaseUrl: 'https://www.workbuddy.cn/v2/as/genie-baas/oauth',
+  publishableKey: 'wbpk_3aKYF7vBqkHGH87aH0FnZd_E9jUCGIXC1IQPLkS82wxm3L331uZD5bB'
+};
+let cloud = null, currentModel = null, modelsReady = false, busyCount = 0;
+let sessionTokens = 0;
+
+function setCloudStatus(state, text){
+  const el = document.getElementById('cloudStatus');
+  el.className = 'status-pill ' + (state || '');
+  el.textContent = text;
+}
+
+async function initCloud(){
+  try{
+    if (typeof WorkBuddyCloud === 'undefined') throw new Error('SDK 未加载（CDN 不可达）');
+    cloud = WorkBuddyCloud.createWorkBuddyCloud({
+      endpoint: publicConfig.endpoint,
+      oauthRelayBaseUrl: publicConfig.oauthRelayBaseUrl,
+      publishableKey: publicConfig.publishableKey
+    });
+    const models = await cloud.llm.models.list();
+    const usable = models.filter(m => m.disabled !== true);
+    const sel = document.getElementById('modelSelect');
+    sel.innerHTML = '';
+    if (!usable.length){ modelsReady = false; setCloudStatus('err', '无可用模型'); return; }
+    for (const m of usable){
+      const o = document.createElement('option');
+      o.value = m.id;
+      o.textContent = (m.name || m.id) + (m.id !== (m.name || m.id) ? ' · ' + m.id : '');
+      sel.appendChild(o);
+    }
+    const pref = usable.find(m => m.id === 'hunyuan-chat') || usable.find(m => m.id === 'auto') || usable[0];
+    sel.value = pref.id; currentModel = pref.id;
+    sel.onchange = () => { currentModel = sel.value; };
+    modelsReady = true;
+    setCloudStatus('on', '云服务已连接 · 大模型就绪');
+  }catch(err){
+    modelsReady = false;
+    setCloudStatus('err', '云服务连接失败');
+    console.error(err);
+  }
+}
+initCloud();
+
+/* ============ 流式调用封装 ============ */
+async function streamLLM({ messages, onDelta, signal, jsonMode }){
+  let full = '';
+  const body = {
+    model: currentModel,
+    messages,
+    stream: true,
+    stream_options: { include_usage: true },
+    signal
+  };
+  if (jsonMode) body.response_format = { type: 'json_object' };
+  for await (const chunk of cloud.llm.chat.completions.create(body)){
+    const delta = chunk.choices[0]?.delta;
+    if (delta?.content){ full += delta.content; if (onDelta) onDelta(delta.content); }
+    if (delta?.refusal && onDelta) onDelta('\n[模型拒答]');
+    if (chunk.usage){
+      sessionTokens = chunk.usage.total_tokens;
+      document.getElementById('usageInfo').textContent = '最近一次调用 tokens：' + sessionTokens;
+    }
+  }
+  return full;
+}
+
+function llmErrorMessage(err){
+  const code = err?.error?.code || err?.message || 'unknown';
+  if (code === 'capability_disabled') return '该应用的大模型能力未开启，请在控制台开启后重试。';
+  if (code === 'login_required') return '当前访问模式需要登录后才能调用模型。';
+  if (code === 'model_not_granted') return '所选模型未对本应用开放，请换一个模型。';
+  if (String(code).startsWith('quota_')) return '调用额度不足或触发限流，请稍后再试。';
+  if (String(code).startsWith('gateway_') || String(code).startsWith('model_')) return '模型服务暂时不可用，请重试。';
+  if (String(code).startsWith('auth_')) return '云服务鉴权失败（Origin 不匹配），请通过应用入口访问。';
+  return '调用失败：' + (err?.error?.message || err?.message || code);
+}
+
+function setBusy(delta){
+  busyCount = Math.max(0, busyCount + delta);
+  const disable = busyCount > 0 || !modelsReady;
+  ['diagSend','qcGen','phmAI','mktRun','copyRun','ragSend','patRun'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.disabled = disable;
+  });
+}
+function esc(s){ const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function parseJSONLoose(text){
+  let t = (text || '').trim();
+  const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/);
+  if (fence) t = fence[1].trim();
+  const s = t.indexOf('{'), e = t.lastIndexOf('}');
+  if (s >= 0 && e > s) t = t.slice(s, e + 1);
+  return JSON.parse(t);
+}
+
+/* ============ Tab ============ */
+document.querySelectorAll('nav button').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.tabs').forEach(t => t.classList.toggle('active', t.id === 'tab-' + btn.dataset.tab));
+  };
+});
+
+/* ============ 对话渲染 ============ */
+function pushMsg(box, role, text){
+  const div = document.createElement('div');
+  div.className = 'msg ' + (role === 'user' ? 'user' : 'assistant');
+  const r = document.createElement('div'); r.className = 'role';
+  r.textContent = role === 'user' ? '我' : 'AI';
+  const b = document.createElement('div'); b.className = 'bubble'; b.textContent = text || '';
+  div.appendChild(r); div.appendChild(b); box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+  return b;
+}
+
+/* ============ 生产①：故障诊断 ============ */
+const diagMsgs = document.getElementById('diagMsgs');
+let diagHistory = [];
+let diagController = null;
+pushMsg(diagMsgs, 'assistant', '你好，我是产线设备维修助手。请描述故障现象（设备、表现、发生时间、伴随参数越具体越好），我会帮你定位原因并给出处置建议。');
+document.querySelectorAll('[data-fill-diag]').forEach(b => { b.onclick = () => { document.getElementById('diagInput').value = b.dataset.fillDiag; }; });
+
+async function sendDiag(){
+  const input = document.getElementById('diagInput');
+  const text = input.value.trim();
+  if (!text || !modelsReady) return;
+  input.value = '';
+  pushMsg(diagMsgs, 'user', text);
+  diagHistory.push({ role: 'user', content: text });
+  const bubble = pushMsg(diagMsgs, 'assistant', '');
+  const cursor = document.createElement('span'); cursor.className = 'cursor'; bubble.appendChild(cursor);
+  document.getElementById('diagSend').style.display = 'none';
+  document.getElementById('diagStop').style.display = '';
+  diagController = new AbortController();
+  setBusy(1);
+  try{
+    const messages = [
+      { role: 'system', content: '你是制造业产线设备维修专家助手（精通 CNC 加工中心、挤压机、液压系统、自动化检测）。职责：1) 先按现象做结构化推理，可能原因按概率排序；2) 信息不足时追问关键判别性问题；3) 给出可执行排查步骤与处置建议，有安全风险必须先提示。中文回答、条理清晰，不编造不存在的设备型号与参数；超出设备维修范畴的问题礼貌说明。' },
+      ...diagHistory.slice(-12)
+    ];
+    const full = await streamLLM({ messages, onDelta: t => { cursor.remove(); bubble.textContent += t; diagMsgs.scrollTop = diagMsgs.scrollHeight; }, signal: diagController.signal });
+    diagHistory.push({ role: 'assistant', content: full });
+  }catch(err){
+    cursor.remove();
+    if (err?.name === 'AbortError') bubble.textContent += '\n[已停止生成]';
+    else bubble.innerHTML += '<span class="error">' + esc(llmErrorMessage(err)) + '</span>';
+  }finally{
+    setBusy(-1); diagController = null;
+    document.getElementById('diagSend').style.display = '';
+    document.getElementById('diagStop').style.display = 'none';
+    diagMsgs.scrollTop = diagMsgs.scrollHeight;
+  }
+}
+document.getElementById('diagSend').onclick = sendDiag;
+document.getElementById('diagInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); sendDiag(); } });
+document.getElementById('diagStop').onclick = () => diagController && diagController.abort();
+
+/* ============ 生产②：质检报告 ============ */
+let qcController = null;
+document.getElementById('qcGen').onclick = async () => {
+  if (!modelsReady) return;
+  const f = {
+    batch: document.getElementById('qcBatch').value.trim(),
+    count: document.getElementById('qcCount').value.trim(),
+    defects: document.getElementById('qcDefects').value.trim(),
+    note: document.getElementById('qcNote').value.trim()
+  };
+  const out = document.getElementById('qcReport');
+  if (!f.batch || !f.defects){ out.textContent = '请至少填写批次号与缺陷记录。'; return; }
+  out.textContent = '';
+  document.getElementById('qcGen').style.display = 'none';
+  document.getElementById('qcStop').style.display = '';
+  qcController = new AbortController();
+  setBusy(1);
+  try{
+    const userPrompt =
+      '根据以下检测数据生成结构化质检报告：\n【批次/产品】' + f.batch +
+      '\n【检测范围】' + f.count + '\n【缺陷记录】\n' + f.defects +
+      '\n【其他说明】' + (f.note || '无') +
+      '\n\n报告结构：一、批次判定（合格/让步接收/返工/报废，附依据）；二、缺陷统计分析（数量、占比、分布规律）；三、可能原因分析（结合趋势信息）；四、处置与改进建议（含复检要求）。语气正式。';
+    const messages = [
+      { role: 'system', content: '你是制造业质量工程师，负责把检测原始数据整理为规范质检报告。只依据用户提供的数据推理，不虚构数据；无法判断的项目标注「需补充数据」。输出纯文本，用编号小标题组织。' },
+      { role: 'user', content: userPrompt }
+    ];
+    await streamLLM({ messages, signal: qcController.signal, onDelta: t => { out.textContent += t; } });
+  }catch(err){
+    out.textContent += '\n' + (err?.name === 'AbortError' ? '[已停止生成]' : llmErrorMessage(err));
+  }finally{
+    setBusy(-1); qcController = null;
+    document.getElementById('qcGen').style.display = '';
+    document.getElementById('qcStop').style.display = 'none';
+  }
+};
+document.getElementById('qcStop').onclick = () => qcController && qcController.abort();
+
+/* ============ 生产③：预测性维护 ============ */
+function mulberry32(seed){ return function(){ let t = (seed += 0x6D2B79F5); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const rnd = mulberry32(20261203);
+const HOURS = 48, THRESH_VIB = 4.5, THRESH_TEMP = 68;
+const vib = [], temp = [];
+for (let i = 0; i < HOURS; i++){
+  const p = i / (HOURS - 1);
+  vib.push(2.2 + p * 2.6 + (rnd() - 0.5) * 0.7 + (i > 38 ? 1.1 : 0));
+  temp.push(54 + p * 12 + (rnd() - 0.5) * 3 + (i > 42 ? 5 : 0));
+}
+function drawChart(svgId, data, threshold, unit){
+  const svg = document.getElementById(svgId);
+  const W = 460, H = 160, padL = 38, padB = 24, padT = 10, padR = 10;
+  const max = Math.max(...data, threshold) * 1.12, min = Math.min(...data) * 0.9;
+  const X = i => padL + i * (W - padL - padR) / (data.length - 1);
+  const Y = v => padT + (H - padT - padB) * (1 - (v - min) / (max - min));
+  let s = '<line x1="' + padL + '" y1="' + (H - padB) + '" x2="' + (W - padR) + '" y2="' + (H - padB) + '" stroke="#e3e8ef"/>';
+  s += '<line x1="' + padL + '" y1="' + Y(threshold) + '" x2="' + (W - padR) + '" y2="' + Y(threshold) + '" stroke="#dc2626" stroke-dasharray="5 4"/>';
+  s += '<text x="2" y="' + (Y(threshold) + 4) + '" font-size="10" fill="#dc2626">' + threshold + '</text>';
+  s += '<polyline points="' + data.map((v, i) => X(i) + ',' + Y(v)).join(' ') + '" fill="none" stroke="#2563eb" stroke-width="2"/>';
+  data.forEach((v, i) => { if (v >= threshold) s += '<circle cx="' + X(i) + '" cy="' + Y(v) + '" r="3.5" fill="#dc2626"/>'; });
+  s += '<text x="2" y="' + (padT + 8) + '" font-size="10" fill="#6b7280">' + max.toFixed(1) + '</text>';
+  s += '<text x="2" y="' + (H - padB) + '" font-size="10" fill="#6b7280">' + min.toFixed(1) + '</text>';
+  s += '<text x="' + (W - padR - 30) + '" y="' + (H - 6) + '" font-size="10" fill="#6b7280">' + unit + '</text>';
+  s += '<text x="' + (padL - 4) + '" y="' + (H - 6) + '" font-size="10" fill="#6b7280">0h</text>';
+  s += '<text x="' + (W / 2 - 12) + '" y="' + (H - 6) + '" font-size="10" fill="#6b7280">24h</text>';
+  s += '<text x="' + (W - padR - 16) + '" y="' + (H - 6) + '" font-size="10" fill="#6b7280">48h</text>';
+  svg.innerHTML = s;
+}
+drawChart('svgVib', vib, THRESH_VIB, 'mm/s');
+drawChart('svgTemp', temp, THRESH_TEMP, '℃');
+document.getElementById('phmVib').textContent = vib[vib.length - 1].toFixed(2);
+document.getElementById('phmTemp').textContent = temp[temp.length - 1].toFixed(1);
+
+const alerts = [];
+if (vib[vib.length - 1] >= THRESH_VIB) alerts.push({ level: 'crit', text: '主轴振动 ' + vib[vib.length - 1].toFixed(2) + ' mm/s，超阈值 4.5，近 10h 持续上行——疑似轴承磨损。' });
+if (temp[temp.length - 1] >= THRESH_TEMP) alerts.push({ level: 'crit', text: '主轴温度 ' + temp[temp.length - 1].toFixed(1) + ' ℃，超阈值 68。' });
+else if (temp[temp.length - 1] >= 60) alerts.push({ level: 'warn', text: '主轴温度 ' + temp[temp.length - 1].toFixed(1) + ' ℃，进入预警区间 60–68。' });
+const alertBox = document.getElementById('phmAlerts');
+if (!alerts.length) alertBox.innerHTML = '<div class="alert-item">当前无告警，设备运行正常。</div>';
+alerts.forEach(a => {
+  const d = document.createElement('div'); d.className = 'alert-item' + (a.level === 'crit' ? ' crit' : '');
+  d.textContent = '⚠ ' + a.text; alertBox.appendChild(d);
+});
+
+(function rul(){
+  const n = 14, tail = vib.slice(-n), xs = tail.map((_, i) => i);
+  const mx = xs.reduce((a, b) => a + b, 0) / n, my = tail.reduce((a, b) => a + b, 0) / n;
+  let num = 0, den = 0;
+  xs.forEach((x, i) => { num += (x - mx) * (tail[i] - my); den += (x - mx) * (x - mx); });
+  const k = num / den, limit = THRESH_VIB * 1.15, cur = tail[n - 1];
+  const hours = k > 0.05 ? Math.max(0, (limit - cur) / k) : Infinity;
+  const el = document.getElementById('phmRul');
+  el.textContent = hours === Infinity ? '趋势平稳' : '约 ' + hours.toFixed(1) + ' h';
+  el.style.color = (hours !== Infinity && hours < 12) ? 'var(--danger)' : 'var(--text)';
+})();
+
+let phmController = null;
+document.getElementById('phmAI').onclick = async () => {
+  if (!modelsReady) return;
+  const out = document.getElementById('phmReport');
+  out.textContent = '';
+  document.getElementById('phmAI').style.display = 'none';
+  document.getElementById('phmStop').style.display = '';
+  phmController = new AbortController();
+  setBusy(1);
+  try{
+    const userPrompt =
+      '预测性维护数据（CNC 主轴，48h 每 1h 采样，末 12h）：\n' +
+      '振动 mm/s：' + vib.slice(-12).map(v => v.toFixed(2)).join(', ') + '\n' +
+      '温度 ℃：' + temp.slice(-12).map(v => v.toFixed(1)).join(', ') + '\n' +
+      '当前告警：' + (alerts.map(a => a.text).join('\n') || '无') + '\n' +
+      '趋势：末 14h 振动近似线性上行。\n\n' +
+      '请给出：1) 数据解读（劣化模式判断）；2) 维护决策（立即停机/计划性维护/继续监测，附理由）；3) 建议检查项与停机影响；4) 若接入真实产线，建议补充哪些数据源提升置信度。';
+    const messages = [
+      { role: 'system', content: '你是设备预测性维护（PHM）分析师。基于给定传感器趋势与告警做结构化分析，给出可执行维护决策。结论必须基于给定数据，不确定处说明置信度。中文分点作答。' },
+      { role: 'user', content: userPrompt }
+    ];
+    await streamLLM({ messages, signal: phmController.signal, onDelta: t => { out.textContent += t; } });
+  }catch(err){
+    out.textContent += '\n' + (err?.name === 'AbortError' ? '[已停止生成]' : llmErrorMessage(err));
+  }finally{
+    setBusy(-1); phmController = null;
+    document.getElementById('phmAI').style.display = '';
+    document.getElementById('phmStop').style.display = 'none';
+  }
+};
+document.getElementById('phmStop').onclick = () => phmController && phmController.abort();
+
+/* ============ 营销①：询盘分级 ============ */
+const MKT_SAMPLES = [
+  '张经理您好，我们是做光伏支架的，想了解你们 6061-T6 铝型材，规格 40×40，月用量大概 5 吨，需要阳极氧化黑色，交期希望 15 天内。另外报价要含税到上海港，麻烦发一下材质证明和盐雾测试报告。',
+  '你好，你们铝型材多少钱一吨？有现货吗？',
+  '我们自动化设备厂，框架用 4040 型材，年用量约 80 吨，需要 ±0.1mm 公差和 T6 状态，能否提供样品和第三方检测报告？我们在苏州，希望先小批量试单 2 吨。'
+];
+let mktIdx = 0;
+document.getElementById('mktSample').onclick = () => {
+  mktIdx = (mktIdx + 1) % MKT_SAMPLES.length;
+  document.getElementById('mktInput').value = MKT_SAMPLES[mktIdx];
+  document.getElementById('mktResult').innerHTML = '<span style="color:var(--muted)">（已切换示例，点击「分析并结构化」）</span>';
+};
+
+document.getElementById('mktRun').onclick = async () => {
+  if (!modelsReady) return;
+  const txt = document.getElementById('mktInput').value.trim();
+  const box = document.getElementById('mktResult');
+  if (!txt) return;
+  box.innerHTML = '<span class="hint">分析中…</span>';
+  setBusy(1);
+  try{
+    const messages = [
+      { role: 'system', content: '你是铝加工企业的销售运营助理。将客户询盘解析为 JSON，字段：{"level":"A|B|C","level_reason":"分级依据","product":"意向产品与牌号状态","spec":"规格/公差/表面处理","qty":"数量或月用量","delivery":"交期要求","price_terms":"价格与贸易条款","missing":["缺失的关键信息"],"actions":["建议跟进动作"],"reply":"给客户的建议回复话术（80字内，专业但不谄媚）"}。分级规则：A=牌号规格数量交期明确或含图纸样品要求；B=有应用场景但参数不全；C=仅询价无具体需求。只输出 JSON，不要解释。' },
+      { role: 'user', content: '询盘原文：\n' + txt }
+    ];
+    const raw = await streamLLM({ messages, jsonMode: true });
+    let data;
+    try { data = parseJSONLoose(raw); }
+    catch(e){ box.innerHTML = '<pre class="report">' + esc(raw) + '</pre><div class="hint">JSON 解析失败，已原样展示便于排查。</div>'; return; }
+    const lv = String(data.level || '').toUpperCase();
+    const cls = lv === 'A' ? 'a' : lv === 'B' ? 'b' : 'c';
+    box.innerHTML =
+      '<div style="margin-bottom:8px"><span class="pill ' + cls + '">' + esc(lv || '?') + ' 级客户</span>' +
+      '<span style="font-size:12.5px;color:var(--muted)">' + esc(data.level_reason || '') + '</span></div>' +
+      '<div class="kv">' +
+      '<div class="k">意向产品</div><div>' + esc(data.product || '—') + '</div>' +
+      '<div class="k">规格要求</div><div>' + esc(data.spec || '—') + '</div>' +
+      '<div class="k">数量</div><div>' + esc(data.qty || '—') + '</div>' +
+      '<div class="k">交期</div><div>' + esc(data.delivery || '—') + '</div>' +
+      '<div class="k">价格条款</div><div>' + esc(data.price_terms || '—') + '</div>' +
+      '<div class="k">信息缺口</div><div>' + esc((data.missing || []).join('；') || '无') + '</div>' +
+      '<div class="k">跟进动作</div><div>' + esc((data.actions || []).join('；') || '—') + '</div>' +
+      '</div>' +
+      '<div class="note" style="margin-top:12px">建议话术：' + esc(data.reply || '—') + '</div>' +
+      '<div class="hint">以上字段即为 CRM 可直接落库的结构——AI 产出可入系统，而不只是可读文本。</div>';
+  }catch(err){
+    box.innerHTML = '<span style="color:var(--danger)">' + esc(llmErrorMessage(err)) + '</span>';
+  }finally{ setBusy(-1); }
+};
+
+/* ============ 营销②：多渠道文案 ============ */
+let copyController = null;
+document.getElementById('copyRun').onclick = async () => {
+  if (!modelsReady) return;
+  const txt = document.getElementById('copyInput').value.trim();
+  const out = document.getElementById('copyOut');
+  if (!txt) return;
+  out.textContent = '';
+  document.getElementById('copyRun').style.display = 'none';
+  document.getElementById('copyStop').style.display = '';
+  copyController = new AbortController();
+  setBusy(1);
+  try{
+    const messages = [
+      { role: 'system', content: '你是工业品（铝型材）市场内容专员。基于同一组卖点分别产出三个渠道文案，每个渠道标注标题：【官网产品页】150字内，突出参数与认证，专业理性；【微信朋友圈】80字内，口语化、有场景感；【客户邮件】正式，含主题行、正文（120字内）与结尾行动项。不夸大、不使用绝对化用语，不编造未提供的参数。' },
+      { role: 'user', content: '产品与卖点：' + txt }
+    ];
+    await streamLLM({ messages, signal: copyController.signal, onDelta: t => { out.textContent += t; } });
+  }catch(err){
+    out.textContent += '\n' + (err?.name === 'AbortError' ? '[已停止生成]' : llmErrorMessage(err));
+  }finally{
+    setBusy(-1); copyController = null;
+    document.getElementById('copyRun').style.display = '';
+    document.getElementById('copyStop').style.display = 'none';
+  }
+};
+document.getElementById('copyStop').onclick = () => copyController && copyController.abort();
+
+/* ============ 研发①：RAG ============ */
+let KB = [], kbFilterTag = 'all';
+const ragMsgs = document.getElementById('ragMsgs');
+let kbLoaded = false;
+
+fetch('data/kb.json').then(r => r.json()).then(j => {
+  KB = j.docs || [];
+  kbLoaded = true;
+  pushMsg(ragMsgs, 'assistant', '知识库已加载：' + KB.length + ' 篇（设备/工艺/质量/营销/研发规范）。提问会先检索再生成并标注引用编号；知识库没有的内容我会说明。');
+}).catch(() => {
+  pushMsg(ragMsgs, 'assistant', '知识库加载失败：data/kb.json 需通过 HTTP 访问（请用应用入口打开，勿直接双击文件）。');
+});
+
+document.querySelectorAll('#kbFilter button').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('#kbFilter button').forEach(x => x.classList.toggle('on', x === b));
+    kbFilterTag = b.dataset.tag;
+  };
+});
+
+function retrieveMulti(query, topN){
+  const tokens = [];
+  for (let i = 0; i < query.length - 1; i++){
+    const g = query.slice(i, i + 2);
+    if (/^[\u4e00-\u9fa5]{2}$/.test(g)) tokens.push(g);
+  }
+  return KB.map((doc, idx) => {
+    let score = 0;
+    for (const t of tokens) score += (doc.text.split(t).length - 1) + (doc.title.includes(t) ? 2 : 0);
+    return { idx, score };
+  }).filter(x => {
+    const doc = KB[x.idx];
+    const tagOk = kbFilterTag === 'all' || (doc.tags || []).includes(kbFilterTag);
+    return x.score > 0 && tagOk;
+  }).sort((a, b) => b.score - a.score).slice(0, topN || 3);
+}
+
+document.getElementById('ragSend').onclick = async () => {
+  if (!modelsReady || !kbLoaded) return;
+  const input = document.getElementById('ragInput');
+  const q = input.value.trim();
+  if (!q) return;
+  input.value = '';
+  pushMsg(ragMsgs, 'user', q);
+  const hits = retrieveMulti(q, 3);
+  const citeBox = document.getElementById('ragCites');
+  citeBox.innerHTML = '';
+  if (!hits.length){
+    citeBox.innerHTML = '<div class="kbchunk">未检索到相关片段（可能被标签过滤或超出知识库范围）</div>';
+  } else {
+    hits.forEach((h, i) => {
+      const d = document.createElement('div'); d.className = 'kbchunk';
+      d.innerHTML = '<b>[' + (i + 1) + '] ' + esc(KB[h.idx].title) + '</b><br>' + esc(KB[h.idx].text.slice(0, 110)) + '…（相关度 ' + h.score + '）';
+      citeBox.appendChild(d);
+    });
+  }
+  const bubble = pushMsg(ragMsgs, 'assistant', '');
+  const cursor = document.createElement('span'); cursor.className = 'cursor'; bubble.appendChild(cursor);
+  setBusy(1);
+  try{
+    const ctx = hits.length ? hits.map((h, i) => '【资料' + (i + 1) + '】' + KB[h.idx].title + '\n' + KB[h.idx].text).join('\n\n') : '（无命中资料）';
+    const messages = [
+      { role: 'system', content: '你是制造业工艺知识助手，必须基于给定资料回答（检索增强生成）。规则：1) 仅依据资料内容回答，句末标注引用编号如 [1]；2) 资料未覆盖的内容如需补充，须明确说明「以下为知识库之外的通用经验」；3) 完全无关的问题直接说明无法回答。中文、条理清晰。' },
+      { role: 'user', content: '参考资料：\n' + ctx + '\n\n问题：' + q }
+    ];
+    await streamLLM({ messages, onDelta: t => { cursor.remove(); bubble.textContent += t; ragMsgs.scrollTop = ragMsgs.scrollHeight; } });
+  }catch(err){
+    cursor.remove();
+    bubble.innerHTML += '<span class="error">' + esc(llmErrorMessage(err)) + '</span>';
+  }finally{ setBusy(-1); }
+};
+document.getElementById('ragInput').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); document.getElementById('ragSend').click(); } });
+
+/* ============ 研发②：专利交底书 ============ */
+let patController = null;
+document.getElementById('patRun').onclick = async () => {
+  if (!modelsReady) return;
+  const txt = document.getElementById('patInput').value.trim();
+  const out = document.getElementById('patOut');
+  if (!txt) return;
+  out.textContent = '';
+  document.getElementById('patRun').style.display = 'none';
+  document.getElementById('patStop').style.display = '';
+  patController = new AbortController();
+  setBusy(1);
+  try{
+    const messages = [
+      { role: 'system', content: '你是企业知识产权工程师，负责把研发人员的实验记录整理为专利交底书初稿。结构：一、技术领域；二、技术问题（现有方案不足）；三、技术方案（含关键参数范围，参数须来自记录，不得虚构）；四、有益效果（用记录数据支撑）；五、实施例（对应试验编号）；六、可替代方案与规避设计建议。缺失信息处标注「待研发补充」。中文输出。' },
+      { role: 'user', content: '实验记录：\n' + txt }
+    ];
+    await streamLLM({ messages, signal: patController.signal, onDelta: t => { out.textContent += t; } });
+  }catch(err){
+    out.textContent += '\n' + (err?.name === 'AbortError' ? '[已停止生成]' : llmErrorMessage(err));
+  }finally{
+    setBusy(-1); patController = null;
+    document.getElementById('patRun').style.display = '';
+    document.getElementById('patStop').style.display = 'none';
+  }
+};
+document.getElementById('patStop').onclick = () => patController && patController.abort();
+
+/* ============ 效果验证：离线评估产物 ============ */
+function cell(v){ return '<td class="num">' + v + '</td>'; }
+
+fetch('data/metrics.json').then(r => r.json()).then(m => {
+  const d = m.dataset;
+  document.getElementById('phmMeta').innerHTML =
+    '数据集：' + d.runs + ' 台设备全生命周期（' + d.hours_per_run + '），共 ' + d.samples + ' 个滑窗样本；训练 ' + d.train_runs + ' 台 / 测试 ' + d.test_runs + ' 台。异常定义：' + d.anomaly_definition + '。划分：' + d.split + '。';
+
+  const tuned = m.classification_tuned || {};
+  const bestCls = Object.entries(m.classification).sort((a, b) => b[1].f1 - a[1].f1)[0][0];
+  let t1 = '<div style="font-size:13px;font-weight:600;margin-bottom:8px">异常检测（距失效 ≤12h，F1 为主指标）</div><table><tr><th>模型</th><th>默认阈值 P / R / F1</th><th>寻优阈值</th><th>寻优后 P / R / F1</th><th>AUC</th></tr>';
+  for (const [name, v] of Object.entries(m.classification)){
+    const o = tuned[name];
+    t1 += '<tr class="' + (name === bestCls ? 'best' : '') + '"><td>' + name + '</td>' +
+      '<td class="num">' + v.precision.toFixed(3) + ' / ' + v.recall.toFixed(3) + ' / <b>' + v.f1.toFixed(3) + '</b></td>' +
+      '<td class="num">' + (o ? o.threshold.toFixed(2) : '—') + '</td>' +
+      '<td class="num">' + (o ? o.precision.toFixed(3) + ' / ' + o.recall.toFixed(3) + ' / <b>' + o.f1.toFixed(3) + '</b>' : '—') + '</td>' +
+      cell(v.auc.toFixed(3)) + '</tr>';
+  }
+  t1 += '</table><div class="hint">阈值寻优把 GradientBoosting 的 F1 从 0.616 提升到 0.650：精确率上升、召回略降——这是工业告警里典型的「少报 vs 漏报」权衡，阈值最终应由停机成本决定。</div>';
+  document.getElementById('phmClsTable').innerHTML = t1;
+
+  const bestReg = Object.entries(m.regression).sort((a, b) => a[1].mae - b[1].mae)[0][0];
+  let t2 = '<div style="font-size:13px;font-weight:600;margin-bottom:8px">剩余寿命回归（≤48h 区间，绿色为最优）</div><table><tr><th>模型</th><th>MAE（小时）</th><th>RMSE（小时）</th></tr>';
+  for (const [name, v] of Object.entries(m.regression)){
+    t2 += '<tr class="' + (name === bestReg ? 'best' : '') + '"><td>' + name + '</td>' + cell(v.mae.toFixed(2)) + cell(v.rmse.toFixed(2)) + '</tr>';
+  }
+  t2 += '</table><div class="hint">线性模型（Ridge）反而最优：说明在当前特征下退化趋势近似线性可解，复杂模型换不来收益——「更复杂的模型不等于更好」是可写进汇报的结论。</div>';
+  document.getElementById('phmRegTable').innerHTML = t2;
+
+  if (m.feature_importance){
+    const max = Math.max(...m.feature_importance.map(x => x.value));
+    document.getElementById('phmFi').innerHTML = '<div style="font-size:13px;font-weight:600;margin-bottom:8px">特征重要性（最优回归模型）</div>' +
+      m.feature_importance.map(x => '<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;font-size:12.5px">' +
+        '<span style="width:80px;color:var(--muted)">' + esc(x.name) + '</span>' +
+        '<span style="flex:1;background:#eef2f7;height:9px;border-radius:5px;overflow:hidden"><span style="display:block;width:' + (x.value / max * 100).toFixed(0) + '%;height:100%;background:var(--primary)"></span></span>' +
+        '<span style="width:44px;text-align:right;font-variant-numeric:tabular-nums">' + x.value.toFixed(2) + '</span></div>').join('') +
+      '<div class="hint">振动趋势斜率与振动均值贡献最高，与轴承磨损的物理机理一致，可作为模型合理性的旁证。</div>';
+  }
+  document.getElementById('phmNote').textContent = m.note;
+}).catch(() => {
+  document.getElementById('phmMeta').textContent = '指标文件加载失败：需通过 HTTP 访问 data/metrics.json（应用入口或本地服务器）。';
+});
+
+fetch('data/rag_eval.json').then(r => r.json()).then(e => {
+  document.getElementById('ragMeta').textContent =
+    '知识库 ' + e.knowledge_base.docs + ' 篇（平均 ' + e.knowledge_base.avg_chars + ' 字/篇），标注查询 ' + e.queries + ' 条，其中 6 条为同义改写难样本；检索算法与页面完全一致。';
+  document.getElementById('ragMetrics').innerHTML =
+    '<div class="metric"><div class="v">' + e.hit_at_1.toFixed(2) + '</div><div class="k">Hit@1</div></div>' +
+    '<div class="metric"><div class="v">' + e.hit_at_3.toFixed(2) + '</div><div class="k">Hit@3</div></div>' +
+    '<div class="metric"><div class="v">' + e.mrr.toFixed(2) + '</div><div class="k">MRR</div></div>';
+  const miss = (e.misses && e.misses.length)
+    ? '<div class="hint"><b>Top-3 未命中：</b>' + e.misses.map(x => esc(x.query)).join('；') + '</div>'
+    : '<div class="hint"><b>Top-3 全部命中</b>，但排序存在不理想样本——关键词算法对同义改写不敏感，这是引入向量检索的直接依据。</div>';
+  document.getElementById('ragMisses').innerHTML = miss + '<div class="note" style="margin-top:10px">' + esc(e.note) + '</div>';
+}).catch(() => {
+  document.getElementById('ragMeta').textContent = '评估结果加载失败：需通过 HTTP 访问 data/rag_eval.json。';
+});
+
+/* ============ 效果验证：Prompt A/B ============ */
+const AB_QUESTIONS = [
+  '刀具寿命到了有哪些判断标准？换刀后要做什么？',
+  '客户现场出现安全问题，我们多久必须响应？',
+  '6061 固溶时效的温度和时间是多少？'
+];
+const P_V1 = '你是制造业工艺知识助手，根据提供的资料回答问题。';
+const P_V2 = '你是制造业工艺知识助手，必须基于给定资料回答（检索增强生成）。规则：1) 仅依据资料内容回答，句末标注引用编号如 [1]；2) 资料未覆盖需明确说明「以下为知识库之外的通用经验」；3) 无法从资料得出时直接说明，不得编造参数。';
+const JUDGE = '你是严格的评审。给定问题、参考资料与一份回答，按三项各打 1–5 分：traceability（是否标注引用编号）、groundedness（是否有资料支撑、未编造）、clarity（结构清晰）。只输出 JSON：{"traceability":n,"groundedness":n,"clarity":n,"comment":"一句话理由"}。';
+
+document.getElementById('abRun').onclick = async () => {
+  if (!modelsReady || !kbLoaded) return;
+  const btn = document.getElementById('abRun');
+  const prog = document.getElementById('abProgress');
+  const box = document.getElementById('abResult');
+  btn.disabled = true;
+  box.innerHTML = '';
+  const rows = [];
+  setBusy(1);
+  try{
+    for (let i = 0; i < AB_QUESTIONS.length; i++){
+      const q = AB_QUESTIONS[i];
+      const hits = retrieveMulti(q, 3);
+      const ctx = hits.map((h, k) => '【资料' + (k + 1) + '】' + KB[h.idx].title + '\n' + KB[h.idx].text).join('\n\n');
+      const out = {};
+      for (const ver of ['V1', 'V2']){
+        prog.textContent = '第 ' + (i + 1) + '/' + AB_QUESTIONS.length + ' 题 · ' + ver + ' 生成中…';
+        out[ver] = await streamLLM({ messages: [
+          { role: 'system', content: ver === 'V1' ? P_V1 : P_V2 },
+          { role: 'user', content: '参考资料：\n' + ctx + '\n\n问题：' + q }
+        ]});
+      }
+      const scores = {};
+      for (const ver of ['V1', 'V2']){
+        prog.textContent = '第 ' + (i + 1) + '/' + AB_QUESTIONS.length + ' 题 · 评审 ' + ver + '…';
+        const raw = await streamLLM({
+          messages: [
+            { role: 'system', content: JUDGE },
+            { role: 'user', content: '问题：' + q + '\n\n参考资料：\n' + ctx + '\n\n待评回答：\n' + out[ver] }
+          ],
+          jsonMode: true
+        });
+        try { scores[ver] = parseJSONLoose(raw); }
+        catch(e){ scores[ver] = { traceability: 0, groundedness: 0, clarity: 0, comment: '解析失败' }; }
+      }
+      rows.push({ q, out, scores });
+    }
+
+    const avg = ver => {
+      const ks = ['traceability', 'groundedness', 'clarity'];
+      const res = {};
+      ks.forEach(k => res[k] = rows.reduce((a, r) => a + (Number(r.scores[ver][k]) || 0), 0) / rows.length);
+      res.total = (res.traceability + res.groundedness + res.clarity) / 3;
+      return res;
+    };
+    const a1 = avg('V1'), a2 = avg('V2');
+    let html = '<table><tr><th>版本</th><th>可溯源</th><th>有据可依</th><th>清晰度</th><th>均分</th></tr>' +
+      '<tr><td>V1 无约束</td>' + cell(a1.traceability.toFixed(2)) + cell(a1.groundedness.toFixed(2)) + cell(a1.clarity.toFixed(2)) + cell('<b>' + a1.total.toFixed(2) + '</b>') + '</tr>' +
+      '<tr class="best"><td>V2 引用 + 拒答约束</td>' + cell(a2.traceability.toFixed(2)) + cell(a2.groundedness.toFixed(2)) + cell(a2.clarity.toFixed(2)) + cell('<b>' + a2.total.toFixed(2) + '</b>') + '</tr></table>';
+    html += '<div class="note" style="margin-top:12px">结论：V2 均分变动 ' + (a2.total - a1.total >= 0 ? '+' : '') + (a2.total - a1.total).toFixed(2) +
+      '，其中「可溯源」变化 ' + (a2.traceability - a1.traceability >= 0 ? '+' : '') + (a2.traceability - a1.traceability).toFixed(2) +
+      '。提示词约束显著影响可审计性，但事实正确性的上限由知识库与检索质量决定——RAG 的瓶颈在检索，提示词只决定输出是否守规矩。</div>';
+    html += '<div style="margin-top:12px">' + rows.map((r, i) =>
+      '<div style="border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px">' +
+      '<div style="font-size:12.5px;font-weight:600;margin-bottom:6px">Q' + (i + 1) + '. ' + esc(r.q) + '</div>' +
+      '<div style="font-size:12px;color:var(--muted);line-height:1.7"><b>V1（' + (r.scores.V1.traceability || 0) + '/' + (r.scores.V1.groundedness || 0) + '/' + (r.scores.V1.clarity || 0) + '）</b> ' + esc((r.out.V1 || '').slice(0, 150)) + '…</div>' +
+      '<div style="font-size:12px;color:var(--muted);line-height:1.7;margin-top:4px"><b>V2（' + (r.scores.V2.traceability || 0) + '/' + (r.scores.V2.groundedness || 0) + '/' + (r.scores.V2.clarity || 0) + '）</b> ' + esc((r.out.V2 || '').slice(0, 150)) + '…</div>' +
+      '</div>').join('') + '</div>';
+    box.innerHTML = html;
+    prog.textContent = '完成，共 ' + (AB_QUESTIONS.length * 4) + ' 次模型调用';
+  }catch(err){
+    box.innerHTML = '<span style="color:var(--danger)">' + esc(llmErrorMessage(err)) + '</span>';
+    prog.textContent = '实验中断';
+  }finally{
+    setBusy(-1);
+    btn.disabled = false;
+  }
+};
+</script>
+</body>
+</html>

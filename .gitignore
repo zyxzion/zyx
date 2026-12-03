@@ -1,0 +1,17 @@
+# 依赖
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 本地环境
+.DS_Store
+Thumbs.db
+.env
+.env.local
+
+# 临时产物
+_check.js
+*.log
+.vscode/

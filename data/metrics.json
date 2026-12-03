@@ -1,0 +1,74 @@
+{
+  "dataset": {
+    "runs": 40,
+    "train_runs": 28,
+    "test_runs": 12,
+    "samples": 6404,
+    "hours_per_run": "120–200h（1h 采样）",
+    "anomaly_definition": "距失效 ≤12h",
+    "split": "按设备分组划分（GroupShuffle），避免同设备数据泄漏"
+  },
+  "classification": {
+    "LogisticRegression": {
+      "precision": 0.482,
+      "recall": 0.938,
+      "f1": 0.637,
+      "auc": 0.976
+    },
+    "RandomForest": {
+      "precision": 0.502,
+      "recall": 0.868,
+      "f1": 0.636,
+      "auc": 0.971
+    },
+    "GradientBoosting": {
+      "precision": 0.681,
+      "recall": 0.562,
+      "f1": 0.616,
+      "auc": 0.962
+    }
+  },
+  "classification_tuned": {
+    "LogisticRegression": {
+      "threshold": 0.76,
+      "cv_f1": 0.698,
+      "precision": 0.565,
+      "recall": 0.819,
+      "f1": 0.669
+    },
+    "RandomForest": {
+      "threshold": 0.6,
+      "cv_f1": 0.669,
+      "precision": 0.537,
+      "recall": 0.812,
+      "f1": 0.646
+    },
+    "GradientBoosting": {
+      "threshold": 0.22,
+      "cv_f1": 0.679,
+      "precision": 0.536,
+      "recall": 0.826,
+      "f1": 0.65
+    }
+  },
+  "regression": {
+    "Ridge": {
+      "mae": 6.76,
+      "rmse": 8.19
+    },
+    "RandomForestRegressor": {
+      "mae": 7.04,
+      "rmse": 8.56
+    },
+    "GradientBoostingRegressor": {
+      "mae": 6.81,
+      "rmse": 8.33
+    }
+  },
+  "feature_importance": null,
+  "best_model": {
+    "classifier": "GradientBoosting",
+    "regressor": "Ridge"
+  },
+  "note": "合成数据基于轴承退化机理（指数磨损 + 工况波动 + 传感器噪声），指标用于验证方法链路，不代表真实产线精度。"
+}
