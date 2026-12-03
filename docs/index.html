@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 应用研发演示系统 · 生产 / 营销 / 研发</title>
+<meta name="description" content="以大模型与机器学习为底座，覆盖制造企业生产、营销、研发三场景的 AI 应用研发演示，配套离线评估与在线 A/B 验证。">
+<meta property="og:title" content="AI 应用研发演示系统">
+<meta property="og:description" content="生产 / 营销 / 研发 三场景落地 + 效果量化验证">
+<style>
+  :root{
+    --bar-h: 44px;
+    --line: #dbe2ea;
+    --text: #16202c;
+    --muted: #64748b;
+    --accent: #2563eb;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:"Segoe UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    background:#0f172a;color:var(--text);overflow:hidden;
+  }
+
+  /* 顶部信息条 */
+  .bar{
+    position:fixed;top:0;left:0;right:0;height:var(--bar-h);z-index:10;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:0 16px;background:#fff;border-bottom:1px solid var(--line);
+  }
+  .brand{display:flex;align-items:center;gap:9px;min-width:0}
+  .dot{
+    width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none;
+    box-shadow:0 0 0 3px rgba(37,99,235,.14);
+  }
+  .brand b{font-size:13.5px;font-weight:600;letter-spacing:.2px;white-space:nowrap}
+  .brand span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .actions{display:flex;align-items:center;gap:8px;flex:none}
+  .tag{
+    display:none;font-size:11.5px;color:#0369a1;background:#e0f2fe;
+    padding:2px 7px;border-radius:4px;white-space:nowrap;
+  }
+  a.src{
+    font-size:12.5px;color:var(--accent);text-decoration:none;
+    padding:5px 10px;border:1px solid #c7d7f5;border-radius:6px;white-space:nowrap;
+    transition:background .15s,border-color .15s;
+  }
+  a.src:hover{background:#eff4ff;border-color:#9dbaf0}
+
+  /* 应用主体 */
+  .frame-wrap{position:fixed;top:var(--bar-h);left:0;right:0;bottom:0}
+  iframe{width:100%;height:100%;border:0;display:block;background:#f4f6f9}
+
+  /* 加载遮罩 */
+  .loading{
+    position:fixed;inset:var(--bar-h) 0 0 0;z-index:9;display:flex;
+    flex-direction:column;align-items:center;justify-content:center;gap:14px;
+    background:#f4f6f9;transition:opacity .35s ease;
+  }
+  .loading.hide{opacity:0;pointer-events:none}
+  .spinner{
+    width:26px;height:26px;border:2.5px solid #d6e2f5;border-top-color:var(--accent);
+    border-radius:50%;animation:spin .8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .loading p{font-size:13px;color:var(--muted)}
+  .fallback{display:none;text-align:center;padding:0 24px;line-height:1.8;font-size:13px;color:var(--muted)}
+  .fallback a{color:var(--accent)}
+
+  @media (max-width:640px){
+    .brand span{display:none}
+    a.src{padding:5px 8px}
+  }
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <div class="brand">
+    <i class="dot"></i>
+    <b>AI 应用研发演示系统</b>
+    <span>生产 / 营销 / 研发 · 三场景落地与效果验证</span>
+  </div>
+  <div class="actions">
+    <span class="tag" id="modeTag">免登录体验</span>
+    <a class="src" id="srcLink" href="#" target="_blank" rel="noopener">源码仓库</a>
+  </div>
+</div>
+
+<div class="frame-wrap">
+  <iframe id="app"
+          src="https://ai-production-line.app.workbuddy.host/?sharecode=332NFU2RM5"
+          title="AI 应用研发演示系统"
+          allow="clipboard-write; fullscreen"
+          loading="eager"
+          referrerpolicy="strict-origin-when-cross-origin"></iframe>
+</div>
+
+<div class="loading" id="loading">
+  <div class="spinner" id="spinner"></div>
+  <p id="loadingText">正在加载演示应用…</p>
+  <div class="fallback" id="fallback">
+    加载时间偏长，可能是网络受限。<br>
+    <a href="https://ai-production-line.app.workbuddy.host/?sharecode=332NFU2RM5" target="_blank" rel="noopener">点此直接打开演示页面 →</a>
+  </div>
+</div>
+
+<script>
+  (function(){
+    // 源码仓库地址：仓库建成后填入（形如 https://github.com/<user>/<repo>）
+    var REPO_URL = '';
+    var srcLink = document.getElementById('srcLink');
+    if (REPO_URL) { srcLink.href = REPO_URL; }
+    else { srcLink.style.display = 'none'; }
+
+    if (window.innerWidth > 640) {
+      document.getElementById('modeTag').style.display = 'inline-block';
+    }
+
+    var frame = document.getElementById('app');
+    var loading = document.getElementById('loading');
+    var spinner = document.getElementById('spinner');
+    var text = document.getElementById('loadingText');
+    var fallback = document.getElementById('fallback');
+    var done = false;
+
+    function finish(){
+      if (done) return;
+      done = true;
+      loading.classList.add('hide');
+      setTimeout(function(){ loading.style.display = 'none'; }, 400);
+    }
+
+    frame.addEventListener('load', finish);
+
+    // 兜底：12 秒仍未触发 load 事件，给出直接链接
+    setTimeout(function(){
+      if (done) return;
+      spinner.style.display = 'none';
+      text.textContent = '仍在加载…';
+      fallback.style.display = 'block';
+    }, 12000);
+
+    // 兜底：24 秒彻底放弃等待，露出内容（避免遮罩永久遮挡）
+    setTimeout(function(){
+      if (!done) { text.textContent = '加载较慢，演示页面可能已在下方就绪'; }
+    }, 24000);
+  })();
+</script>
+
+</body>
+</html>

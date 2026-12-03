@@ -13,14 +13,40 @@
 ```
 ai-production-line/
 ├─ index.html            # 单页应用（无构建步骤），四类 Tab：生产/营销/研发/效果验证
+├─ docs/
+│  └─ index.html         # GitHub Pages 壳页（顶栏 + 内嵌演示），也是本地预览入口
+├─ verify/
+│  └─ llm_check.js       # 大模型关键路径自检（零依赖，Node 18+）
 ├─ data/
 │  ├─ kb.json            # 工艺知识库（11 篇：设备/工艺/质量/营销/研发规范节选）
 │  ├─ metrics.json       # PHM 模型离线评估结果（由 ml/train_phm.py 生成）
 │  └─ rag_eval.json      # 检索效果评估结果（由 ml/eval_rag.py 生成）
-└─ ml/
-   ├─ train_phm.py       # 合成数据生成 + 特征工程 + 三模型对比 + 阈值寻优
-   └─ eval_rag.py        # 20 条标注查询的 Hit@1 / Hit@3 / MRR 评估
+├─ ml/
+│  ├─ train_phm.py       # 合成数据生成 + 特征工程 + 三模型对比 + 阈值寻优
+│  └─ eval_rag.py        # 20 条标注查询的 Hit@1 / Hit@3 / MRR 评估
+├─ requirements.txt      # Python 实验依赖
+└─ .gitignore
 ```
+
+## 本地运行与复现
+
+```bash
+# 1) 起本地静态服务（页面会 fetch data/*.json，不能 file:// 直开）
+python -m http.server 8000
+#   浏览器访问 http://localhost:8000/index.html
+
+# 2) 大模型关键路径自检（零依赖，配置自动从 index.html 解析）
+node verify/llm_check.js
+
+# 3) 复现机器学习实验指标
+pip install -r requirements.txt
+python ml/train_phm.py     # 输出 data/metrics.json
+python ml/eval_rag.py      # 输出 data/rag_eval.json
+```
+
+> 为什么页面必须走 HTTP 而不能双击打开：浏览器对 `file://` 下的 `fetch` 有限制，知识库与指标文件会加载失败。
+>
+> 为什么 GitHub Pages 上放的是 `docs/` 壳页而不是根目录应用：云服务按 **Origin 精确匹配**放行模型调用，应用直接部署到 `*.github.io` 会被 403 拒绝（用伪造 Origin 的请求实测确认）；壳页以 iframe 内嵌原站，模型调用仍从已授权域名发出，因此功能完整。
 
 ## 二、场景与能力映射
 
