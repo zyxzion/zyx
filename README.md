@@ -18,7 +18,8 @@ ai-production-line/
 ├─ docs/
 │  └─ index.html         # GitHub Pages 壳页（顶栏 + 内嵌演示），也是本地预览入口
 ├─ verify/
-│  └─ llm_check.js       # 大模型关键路径自检（零依赖，Node 18+）
+│  ├─ llm_check.js       # 大模型关键路径自检（零依赖，Node 18+）
+│  └─ render-test.js     # markdown 渲染 + XSS 断言（25 项，需 npm i jsdom）
 ├─ models/
 │  └─ bge-small-zh-v1.5/ # 中文语义向量模型（q8 量化 ONNX，24MB，浏览器本地推理）
 ├─ data/
@@ -42,7 +43,10 @@ python -m http.server 8000
 # 2) 大模型关键路径自检（零依赖，配置自动从 index.html 解析）
 node verify/llm_check.js
 
-# 3) 复现机器学习实验指标
+# 3) 前端渲染与 XSS 断言（25 项）
+npm i jsdom && node verify/render-test.js
+
+# 4) 复现机器学习实验指标
 pip install -r requirements.txt
 python ml/train_phm.py     # 输出 data/metrics.json
 python ml/eval_rag.py      # 输出 data/rag_eval.json
@@ -117,7 +121,9 @@ python ml/eval_rag.py      # 输出 data/rag_eval.json
 - **流式与中断**：全部 `stream: true` + `AbortController`，保留已生成内容并支持停止
 - **错误分支**：能力未开 / 需登录 / 模型未授权 / 限流 / 网关故障 / Origin 不匹配，分别给出可执行提示
 - **结构化输出**：`response_format: json_object` + 容错解析（剥离代码围栏、截取首尾花括号）
-- **注入防护**：模型输出一律 `textContent` 渲染；用户输入不拼接进 system 提示词
+- **注入防护**：模型输出先经 `esc()` 整体转义，再由自实现的渲染器套标签——任何文本都不进入 HTML 解析路径；用户输入不拼接进 system 提示词。`verify/render-test.js` 用 11 种攻击载荷做 DOM 级断言（检查是否真的生成了可执行节点，而非只查字符串）
+- **输出渲染**：自实现行级 markdown 渲染器（标题/列表/加粗/代码/表格/引用，以及 `⚠` 开头的行自动变为安全提示条），约 90 行，不引第三方解析库；流式采用「字符累积 + 90ms 节流整段重绘」，避免逐 token 重建 DOM 导致掉帧与光标闪烁
+- **输出形态约束**：诊断类提示词规定固定结构（结论 → 可能原因 → 现在做什么 → 需确认）与字数上限，同一故障描述实测由约 1500 字降至 295 字；质检/维护/文案/专利各设独立字数天花板并禁用表格与分隔线
 - **缓存版本**：数据文件带版本指纹（`?v=`），避免浏览器缓存导致「改了线上却不变」
 - **成本控制**：AI 按钮互斥限流，批量评估需手动触发，避免额度被一次性消耗
 
