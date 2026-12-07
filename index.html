@@ -6,10 +6,19 @@
 <title>AI 应用研发演示 · 生产 / 营销 / 研发 三场景落地</title>
 <script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
 <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<script>
+  window.__transReady = new Promise(resolve => { window.__resolveTrans = resolve; });
+</script>
 <script type="module">
   // Transformers.js：本地语义向量（bge-small-zh-v1.5），用于 RAG 向量检索
-  import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js';
-  window.__trans = { pipeline, env };
+  try {
+    const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js');
+    window.__trans = { pipeline, env };
+    window.__resolveTrans(window.__trans);
+  } catch (err) {
+    console.error('transformers module load failed:', err);
+    window.__resolveTrans(null);
+  }
 </script>
 <style>
 :root{
@@ -164,6 +173,7 @@ footer{max-width:1100px;margin:0 auto;padding:0 16px 32px;color:var(--muted);fon
             <textarea id="diagInput" placeholder="例如：3号加工中心主轴高速运转有异响，温度偏高，加工表面出现振纹…"></textarea>
             <button class="btn" id="diagSend">发送</button>
             <button class="btn stop" id="diagStop" style="display:none">停止</button>
+            <button class="btn ghost" id="diagClear" type="button">清空</button>
           </div>
           <div class="hint">回答由大模型生成，仅供演示参考；实际维修以设备手册与安全规程为准。</div>
         </div>
@@ -213,7 +223,7 @@ footer{max-width:1100px;margin:0 auto;padding:0 16px 32px;color:var(--muted);fon
       <div class="metrics">
         <div class="metric"><div class="v" id="phmVib">-</div><div class="k">当前振动 mm/s</div></div>
         <div class="metric"><div class="v" id="phmTemp">-</div><div class="k">当前温度 ℃</div></div>
-        <div class="metric"><div class="v" id="phmRul">-</div><div class="k">在线外推剩余寿命</div></div>
+        <div class="metric"><div class="v" id="phmRul">-</div><div class="k">外推至停机线（7.1 mm/s）</div></div>
       </div>
       <div class="grid2" style="margin-top:4px">
         <div class="chartbox"><h3>主轴振动趋势（阈值 4.5 mm/s）</h3><svg id="svgVib" viewBox="0 0 460 160" width="100%"></svg></div>
@@ -283,6 +293,7 @@ footer{max-width:1100px;margin:0 auto;padding:0 16px 32px;color:var(--muted);fon
           <div class="chatbar">
             <input id="ragInput" placeholder="例如：6061 固溶时效参数是多少？" style="flex:1">
             <button class="btn" id="ragSend">提问</button>
+            <button class="btn stop" id="ragStop" style="display:none">停止</button>
           </div>
           <div class="hint">试试：刀具寿命判断标准 / 客户投诉多久响应 / 挤压速度过快有什么缺陷</div>
         </div>
@@ -290,7 +301,7 @@ footer{max-width:1100px;margin:0 auto;padding:0 16px 32px;color:var(--muted);fon
           <div class="card" style="margin:0">
             <h2 style="font-size:13.5px">命中片段（可溯源）</h2>
             <div class="desc" style="margin-bottom:6px">展示检索结果与相关度，用于排查「答错是因为没检索到，还是模型编了」</div>
-            <div id="embedStatus" class="hint" style="margin-bottom:8px">向量模型加载中…</div>
+            <div id="embedStatus" class="hint" style="margin-bottom:8px">向量模型按需加载（切入本页时自动就绪）</div>
             <div id="ragCites">（提问后显示）</div>
           </div>
         </div>
@@ -337,7 +348,8 @@ footer{max-width:1100px;margin:0 auto;padding:0 16px 32px;color:var(--muted);fon
         <div>汇总平均分并给出结论；可反复运行观察波动</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <button class="btn" id="abRun">运行 A/B 实验（约 9 次调用）</button>
+        <button class="btn" id="abRun">运行 A/B 实验（共 12 次调用）</button>
+        <button class="btn stop" id="abStop" style="display:none">停止</button>
         <span class="hint" id="abProgress" style="margin:0"></span>
       </div>
       <div id="abResult" style="margin-top:14px"></div>
@@ -350,7 +362,7 @@ footer{max-width:1100px;margin:0 auto;padding:0 16px 32px;color:var(--muted);fon
         <div class="k">数据来源</div><div>合成时序基于轴承退化机理（指数磨损 + 工况波动 + 传感器噪声），用于验证方法链路；真实产线需接入 MES 历史数据重训。</div>
         <div class="k">防泄漏</div><div>按设备分组划分训练/测试集（GroupShuffle），避免同设备相邻样本同时出现在两侧导致指标虚高。</div>
         <div class="k">阈值选择</div><div>判定阈值只在训练集上用 GroupKFold 交叉验证寻优，再固定评估测试集，不拿测试集调参。</div>
-        <div class="k">已知短板</div><div>关键词检索对同义改写敏感（Hit@1 = 0.90）；下一步引入向量检索 + 重排，并在同一标注集复测。</div>
+        <div class="k">已知短板</div><div>当前知识库 11 篇 / 20 条查询下，BGE 向量检索已达 Hit@1 = 1.00（评测集偏小且已饱和）；后续需扩充难负例与域外拒答集，并验证混合检索与重排收益。</div>
         <div class="k">成本控制</div><div>前端对 AI 按钮做互斥限流，评估类批量调用需手动触发，避免额度被一次性消耗。</div>
       </div>
     </div>
@@ -365,7 +377,7 @@ footer{max-width:1100px;margin:0 auto;padding:0 16px 32px;color:var(--muted);fon
 <script>
 /* ============ 云客户端初始化 ============ */
 // 数据文件版本指纹：改 data/*.json 或模型后递增，防止浏览器缓存导致「改了线上却不变」
-const DATA_VERSION = 'v2';
+const DATA_VERSION = 'v3';
 const dataUrl = p => p + '?v=' + DATA_VERSION;
 const publicConfig = {
   endpoint: 'https://ai-production-line.app.workbuddy.host',
@@ -409,8 +421,11 @@ async function initCloud(){
     modelsReady = false;
     setCloudStatus('err', '云服务连接失败');
     console.error(err);
+  }finally{
+    setBusy(0);
   }
 }
+setBusy(0);
 initCloud();
 
 /* ============ 流式调用封装 ============ */
@@ -450,7 +465,7 @@ function llmErrorMessage(err){
 function setBusy(delta){
   busyCount = Math.max(0, busyCount + delta);
   const disable = busyCount > 0 || !modelsReady;
-  ['diagSend','qcGen','phmAI','mktRun','copyRun','ragSend','patRun'].forEach(id => {
+  ['diagSend','qcGen','phmAI','mktRun','copyRun','ragSend','patRun','abRun'].forEach(id => {
     const el = document.getElementById(id); if (el) el.disabled = disable;
   });
 }
@@ -548,10 +563,15 @@ function parseJSONLoose(text){
 }
 
 /* ============ Tab ============ */
+let wantEmbedder = false;
 document.querySelectorAll('nav button').forEach(btn => {
   btn.onclick = () => {
     document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b === btn));
     document.querySelectorAll('.tabs').forEach(t => t.classList.toggle('active', t.id === 'tab-' + btn.dataset.tab));
+    if (btn.dataset.tab === 'rd' || btn.dataset.tab === 'eval'){
+      wantEmbedder = true;
+      if (kbLoaded) ensureEmbedder();
+    }
   };
 });
 
@@ -577,13 +597,20 @@ function pushMsg(box, role, text){
 const diagMsgs = document.getElementById('diagMsgs');
 let diagHistory = [];
 let diagController = null;
-pushMsg(diagMsgs, 'assistant', '你好，我是产线设备维修助手。请描述故障现象（设备、表现、发生时间、伴随参数越具体越好），我会帮你定位原因并给出处置建议。');
+const DIAG_WELCOME = '你好，我是产线设备维修助手。请描述故障现象（设备、表现、发生时间、伴随参数越具体越好），我会帮你定位原因并给出处置建议。';
+pushMsg(diagMsgs, 'assistant', DIAG_WELCOME);
 document.querySelectorAll('[data-fill-diag]').forEach(b => { b.onclick = () => { document.getElementById('diagInput').value = b.dataset.fillDiag; }; });
+document.getElementById('diagClear').onclick = () => {
+  if (diagController) diagController.abort();
+  diagHistory = [];
+  diagMsgs.innerHTML = '';
+  pushMsg(diagMsgs, 'assistant', DIAG_WELCOME);
+};
 
 async function sendDiag(){
   const input = document.getElementById('diagInput');
   const text = input.value.trim();
-  if (!text || !modelsReady) return;
+  if (!text || !modelsReady || busyCount > 0) return;
   input.value = '';
   pushMsg(diagMsgs, 'user', text);
   diagHistory.push({ role: 'user', content: text });
@@ -603,10 +630,10 @@ async function sendDiag(){
     stream.flush();
     diagHistory.push({ role: 'assistant', content: full });
   }catch(err){
-    cursor.remove();
     if (err?.name === 'AbortError'){ stream.push('\n\n[已停止生成]'); stream.flush(); }
     else { const e = document.createElement('span'); e.className = 'error'; e.textContent = llmErrorMessage(err); bubble.appendChild(e); }
   }finally{
+    cursor.remove();
     setBusy(-1); diagController = null;
     document.getElementById('diagSend').style.display = '';
     document.getElementById('diagStop').style.display = 'none';
@@ -620,7 +647,7 @@ document.getElementById('diagStop').onclick = () => diagController && diagContro
 /* ============ 生产②：质检报告 ============ */
 let qcController = null;
 document.getElementById('qcGen').onclick = async () => {
-  if (!modelsReady) return;
+  if (!modelsReady || busyCount > 0) return;
   const f = {
     batch: document.getElementById('qcBatch').value.trim(),
     count: document.getElementById('qcCount').value.trim(),
@@ -708,7 +735,7 @@ alerts.forEach(a => {
   const mx = xs.reduce((a, b) => a + b, 0) / n, my = tail.reduce((a, b) => a + b, 0) / n;
   let num = 0, den = 0;
   xs.forEach((x, i) => { num += (x - mx) * (tail[i] - my); den += (x - mx) * (x - mx); });
-  const k = num / den, limit = THRESH_VIB * 1.15, cur = tail[n - 1];
+  const k = num / den, limit = 7.1, cur = tail[n - 1];
   const hours = k > 0.05 ? Math.max(0, (limit - cur) / k) : Infinity;
   const el = document.getElementById('phmRul');
   el.textContent = hours === Infinity ? '趋势平稳' : '约 ' + hours.toFixed(1) + ' h';
@@ -717,7 +744,7 @@ alerts.forEach(a => {
 
 let phmController = null;
 document.getElementById('phmAI').onclick = async () => {
-  if (!modelsReady) return;
+  if (!modelsReady || busyCount > 0) return;
   const out = document.getElementById('phmReport');
   out.innerHTML = '';
   const stream = streamTo(out);
@@ -728,11 +755,10 @@ document.getElementById('phmAI').onclick = async () => {
   try{
     const userPrompt =
       '预测性维护数据（CNC 主轴，48h 每 1h 采样，末 12h）：\n' +
-      '振动 mm/s：' + vib.slice(-12).map(v => v.toFixed(2)).join(', ') + '\n' +
-      '温度 ℃：' + temp.slice(-12).map(v => v.toFixed(1)).join(', ') + '\n' +
+      '振动 mm/s（预警阈值 4.5 / 停机线 7.1）：' + vib.slice(-12).map(v => v.toFixed(2)).join(', ') + '\n' +
+      '温度 ℃（预警 60 / 告警 68）：' + temp.slice(-12).map(v => v.toFixed(1)).join(', ') + '\n' +
       '当前告警：' + (alerts.map(a => a.text).join('\n') || '无') + '\n' +
-      '趋势：末 14h 振动近似线性上行。\n\n' +
-      '请给出：1) 数据解读（劣化模式判断）；2) 维护决策（立即停机/计划性维护/继续监测，附理由）；3) 建议检查项与停机影响；4) 若接入真实产线，建议补充哪些数据源提升置信度。';
+      '外推趋势：末 14h 振动线性上行，距停机线 7.1 mm/s 约 ' + document.getElementById('phmRul').textContent + '。';
     const messages = [
       { role: 'system', content: '你是设备预测性维护（PHM）分析师，读者是设备主管。规则：1) 第一行直接给维护决策（立即停机 / 48h 内计划维护 / 继续监测）+ 一句理由；2) 随后三节，标题固定为「一、数据判读」「二、决策依据」「三、建议动作」，每节 2-3 条要点、每条一句话；3) 全文不超过 300 字，不写总结段，禁用表格；4) 结论必须基于给定数据，不确定处标注置信度。' },
       { role: 'user', content: userPrompt }
@@ -764,7 +790,7 @@ document.getElementById('mktSample').onclick = () => {
 };
 
 document.getElementById('mktRun').onclick = async () => {
-  if (!modelsReady) return;
+  if (!modelsReady || busyCount > 0) return;
   const txt = document.getElementById('mktInput').value.trim();
   const box = document.getElementById('mktResult');
   if (!txt) return;
@@ -803,7 +829,7 @@ document.getElementById('mktRun').onclick = async () => {
 /* ============ 营销②：多渠道文案 ============ */
 let copyController = null;
 document.getElementById('copyRun').onclick = async () => {
-  if (!modelsReady) return;
+  if (!modelsReady || busyCount > 0) return;
   const txt = document.getElementById('copyInput').value.trim();
   const out = document.getElementById('copyOut');
   if (!txt) return;
@@ -840,7 +866,7 @@ fetch(dataUrl('data/kb.json')).then(r => r.json()).then(j => {
   KB = j.docs || [];
   kbLoaded = true;
   pushMsg(ragMsgs, 'assistant', '知识库已加载：' + KB.length + ' 篇（设备/工艺/质量/营销/研发规范）。提问会先检索再生成并标注引用编号；知识库没有的内容我会说明。');
-  initEmbedder();
+  if (wantEmbedder) ensureEmbedder();
 }).catch(() => {
   pushMsg(ragMsgs, 'assistant', '知识库加载失败：data/kb.json 需通过 HTTP 访问（请用应用入口打开，勿直接双击文件）。');
 });
@@ -854,9 +880,12 @@ document.querySelectorAll('#kbFilter button').forEach(b => {
 
 /* ---- 向量检索（bge-small-zh-v1.5，浏览器本地推理） ---- */
 const QUERY_PREFIX = '为这个句子生成表示以用于检索相关文章：';
+const VEC_MIN_SCORE = 0.45; // shortcut: 基于 BGE 经验分界，扩充域外拒答集后可做 ROC 精调
+const VEC_CACHE_KEY = 'kb_vecs_v1';
 let embedder = null;          // Transformers.js feature-extraction pipeline
 let docVectors = null;        // 预计算的文档向量矩阵（n × 512，已 L2 归一化）
-let embedderState = 'loading'; // 'loading' | 'ready' | 'failed'
+let embedderState = 'idle';   // 'idle' | 'loading' | 'ready' | 'failed'
+let embedderPromise = null;
 
 function cosine(a, b){
   let dot = 0;
@@ -864,33 +893,58 @@ function cosine(a, b){
   return dot; // 二者均已 L2 归一化，点积即余弦相似度
 }
 
+function kbFingerprint(){
+  return DATA_VERSION + '|' + KB.map(d => d.id + ':' + d.text.length).join(',');
+}
+
+function readCachedVectors(fp){
+  try{
+    const raw = localStorage.getItem(VEC_CACHE_KEY);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    if (obj && obj.fp === fp && Array.isArray(obj.vecs) && obj.vecs.length === KB.length) return obj.vecs;
+  }catch{}
+  return null;
+}
+
+function writeCachedVectors(fp, vecs){
+  try{ localStorage.setItem(VEC_CACHE_KEY, JSON.stringify({ fp, vecs })); }catch{}
+}
+
+function ensureEmbedder(){
+  if (embedderPromise) return embedderPromise;
+  embedderPromise = initEmbedder();
+  return embedderPromise;
+}
+
 async function initEmbedder(){
   const status = document.getElementById('embedStatus');
-  // module 脚本可能尚未执行完（ES module 延迟到 DOM 解析后），轮询等待 window.__trans 就绪
-  if (!window.__trans){
-    for (let i = 0; i < 50; i++){
-      await new Promise(r => setTimeout(r, 100));
-      if (window.__trans) break;
-    }
-  }
-  if (!window.__trans){
+  embedderState = 'loading';
+  if (status) status.textContent = '正在等待向量运行库加载…';
+  const trans = window.__trans || await window.__transReady;
+  if (!trans){
     embedderState = 'failed';
-    if (status) status.textContent = '向量模型运行库未加载';
+    if (status) status.textContent = '向量模型运行库未加载，已回退关键词检索';
     return;
   }
   try{
-    const { pipeline, env } = window.__trans;
+    const { pipeline, env } = trans;
     env.allowLocalModels = true;
     env.allowRemoteModels = false;
     env.localModelPath = 'models/';
     if (status) status.textContent = '正在加载本地语义向量模型…';
     embedder = await pipeline('feature-extraction', 'bge-small-zh-v1.5', { dtype: 'q8' });
-    if (status) status.textContent = '正在向量化知识库…';
-    // 文档向量：标题 + 正文拼接（与离线评估保持一致）
-    const docVecs = [];
-    for (const d of KB){
-      const t = await embedder(d.title + '。' + d.text, { pooling: 'cls', normalize: true });
-      docVecs.push(Array.from(t.data));
+    const fp = kbFingerprint();
+    let docVecs = readCachedVectors(fp);
+    if (!docVecs){
+      if (status) status.textContent = '正在向量化知识库…';
+      // 文档向量：标题 + 正文拼接（与离线评估保持一致）
+      docVecs = [];
+      for (const d of KB){
+        const t = await embedder(d.title + '。' + d.text, { pooling: 'cls', normalize: true });
+        docVecs.push(Array.from(t.data));
+      }
+      writeCachedVectors(fp, docVecs);
     }
     docVectors = docVecs;
     embedderState = 'ready';
@@ -904,6 +958,7 @@ async function initEmbedder(){
 
 async function retrieveMulti(query, topN){
   const top = topN || 3;
+  if (embedderState === 'idle' && kbLoaded) ensureEmbedder();
   // 向量检索：模型就绪时优先
   if (embedderState === 'ready' && embedder && docVectors){
     try{
@@ -912,8 +967,8 @@ async function retrieveMulti(query, topN){
       const scored = docVectors.map((v, idx) => {
         const doc = KB[idx];
         const tagOk = kbFilterTag === 'all' || (doc.tags || []).includes(kbFilterTag);
-        return { idx, score: tagOk ? cosine(v, qv) : -1 };
-      }).filter(x => x.score > -1)
+        return { idx, score: tagOk ? cosine(v, qv) : -1, mode: 'vector' };
+      }).filter(x => x.score >= VEC_MIN_SCORE)
         .sort((a, b) => b.score - a.score)
         .slice(0, top);
       return scored;
@@ -931,7 +986,7 @@ async function retrieveMulti(query, topN){
   return KB.map((doc, idx) => {
     let score = 0;
     for (const t of tokens) score += (doc.text.split(t).length - 1) + (doc.title.includes(t) ? 2 : 0);
-    return { idx, score };
+    return { idx, score, mode: 'keyword' };
   }).filter(x => {
     const doc = KB[x.idx];
     const tagOk = kbFilterTag === 'all' || (doc.tags || []).includes(kbFilterTag);
@@ -939,8 +994,9 @@ async function retrieveMulti(query, topN){
   }).sort((a, b) => b.score - a.score).slice(0, top);
 }
 
+let ragController = null;
 document.getElementById('ragSend').onclick = async () => {
-  if (!modelsReady || !kbLoaded) return;
+  if (!modelsReady || !kbLoaded || busyCount > 0) return;
   const input = document.getElementById('ragInput');
   const q = input.value.trim();
   if (!q) return;
@@ -950,17 +1006,21 @@ document.getElementById('ragSend').onclick = async () => {
   const citeBox = document.getElementById('ragCites');
   citeBox.innerHTML = '';
   if (!hits.length){
-    citeBox.innerHTML = '<div class="kbchunk">未检索到相关片段（可能被标签过滤或超出知识库范围）</div>';
+    citeBox.innerHTML = '<div class="kbchunk">未检索到相关片段（可能低于相似度阈值 ' + VEC_MIN_SCORE + '、被标签过滤或超出知识库范围）</div>';
   } else {
     hits.forEach((h, i) => {
       const d = document.createElement('div'); d.className = 'kbchunk';
-      d.innerHTML = '<b>[' + (i + 1) + '] ' + esc(KB[h.idx].title) + '</b><br>' + esc(KB[h.idx].text.slice(0, 110)) + '…（相关度 ' + h.score.toFixed(4) + '）';
+      const scoreText = h.mode === 'vector' ? ('余弦相似度 ' + h.score.toFixed(4)) : ('关键词匹配分 ' + h.score);
+      d.innerHTML = '<b>[' + (i + 1) + '] ' + esc(KB[h.idx].title) + '</b><br>' + esc(KB[h.idx].text.slice(0, 110)) + '…（' + scoreText + '）';
       citeBox.appendChild(d);
     });
   }
   const bubble = pushMsg(ragMsgs, 'assistant', '');
   const cursor = document.createElement('span'); cursor.className = 'cursor'; bubble.appendChild(cursor);
   const stream = streamTo(bubble.$body, () => { ragMsgs.scrollTop = ragMsgs.scrollHeight; });
+  document.getElementById('ragSend').style.display = 'none';
+  document.getElementById('ragStop').style.display = '';
+  ragController = new AbortController();
   setBusy(1);
   try{
     const ctx = hits.length ? hits.map((h, i) => '【资料' + (i + 1) + '】' + KB[h.idx].title + '\n' + KB[h.idx].text).join('\n\n') : '（无命中资料）';
@@ -968,19 +1028,26 @@ document.getElementById('ragSend').onclick = async () => {
       { role: 'system', content: '你是制造业工艺知识助手，必须基于给定资料回答（检索增强生成）。规则：1) 仅依据资料内容回答，句末标注引用编号如 [1]；2) 资料未覆盖的内容如需补充，须明确说明「以下为知识库之外的通用经验」；3) 完全无关的问题直接说明无法回答；4) 回答控制在 250 字以内：先给结论一两句，再用要点补充，不写总结段；5) 禁用表格与分隔线。' },
       { role: 'user', content: '参考资料：\n' + ctx + '\n\n问题：' + q }
     ];
-    await streamLLM({ messages, onDelta: t => stream.push(t) });
+    await streamLLM({ messages, signal: ragController.signal, onDelta: t => stream.push(t) });
     stream.flush();
   }catch(err){
+    if (err?.name === 'AbortError'){ stream.push('\n\n[已停止生成]'); stream.flush(); }
+    else { const e = document.createElement('span'); e.className = 'error'; e.textContent = llmErrorMessage(err); bubble.appendChild(e); }
+  }finally{
     cursor.remove();
-    const e = document.createElement('span'); e.className = 'error'; e.textContent = llmErrorMessage(err); bubble.appendChild(e);
-  }finally{ setBusy(-1); }
+    setBusy(-1); ragController = null;
+    document.getElementById('ragSend').style.display = '';
+    document.getElementById('ragStop').style.display = 'none';
+    ragMsgs.scrollTop = ragMsgs.scrollHeight;
+  }
 };
 document.getElementById('ragInput').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); document.getElementById('ragSend').click(); } });
+document.getElementById('ragStop').onclick = () => ragController && ragController.abort();
 
 /* ============ 研发②：专利交底书 ============ */
 let patController = null;
 document.getElementById('patRun').onclick = async () => {
-  if (!modelsReady) return;
+  if (!modelsReady || busyCount > 0) return;
   const txt = document.getElementById('patInput').value.trim();
   const out = document.getElementById('patOut');
   if (!txt) return;
@@ -1017,7 +1084,9 @@ fetch(dataUrl('data/metrics.json')).then(r => r.json()).then(m => {
     '数据集：' + d.runs + ' 台设备全生命周期（' + d.hours_per_run + '），共 ' + d.samples + ' 个滑窗样本；训练 ' + d.train_runs + ' 台 / 测试 ' + d.test_runs + ' 台。异常定义：' + d.anomaly_definition + '。划分：' + d.split + '。';
 
   const tuned = m.classification_tuned || {};
-  const bestCls = Object.entries(m.classification).sort((a, b) => b[1].f1 - a[1].f1)[0][0];
+  const bestCls = Object.keys(tuned).length
+    ? Object.entries(tuned).sort((a, b) => b[1].f1 - a[1].f1)[0][0]
+    : Object.entries(m.classification).sort((a, b) => b[1].f1 - a[1].f1)[0][0];
   let t1 = '<div style="font-size:13px;font-weight:600;margin-bottom:8px">异常检测（距失效 ≤12h，F1 为主指标）</div><table><tr><th>模型</th><th>默认阈值 P / R / F1</th><th>寻优阈值</th><th>寻优后 P / R / F1</th><th>AUC</th></tr>';
   for (const [name, v] of Object.entries(m.classification)){
     const o = tuned[name];
@@ -1027,7 +1096,14 @@ fetch(dataUrl('data/metrics.json')).then(r => r.json()).then(m => {
       '<td class="num">' + (o ? o.precision.toFixed(3) + ' / ' + o.recall.toFixed(3) + ' / <b>' + o.f1.toFixed(3) + '</b>' : '—') + '</td>' +
       cell(v.auc.toFixed(3)) + '</tr>';
   }
-  t1 += '</table><div class="hint">阈值寻优把 GradientBoosting 的 F1 从 0.616 提升到 0.650：精确率上升、召回略降——这是工业告警里典型的「少报 vs 漏报」权衡，阈值最终应由停机成本决定。</div>';
+  const lr0 = m.classification.LogisticRegression, lr1 = tuned.LogisticRegression;
+  const gb0 = m.classification.GradientBoosting, gb1 = tuned.GradientBoosting;
+  let clsHint = '阈值应由误报与漏报成本决定，而非固定 0.5。';
+  if (lr0 && lr1 && gb0 && gb1){
+    clsHint = '阈值寻优：最优模型 LogisticRegression 提高阈值（' + lr1.threshold.toFixed(2) + '）后精确率上升、召回回调，F1 从 ' + lr0.f1.toFixed(3) + ' 提到 ' + lr1.f1.toFixed(3) +
+      '；GradientBoosting 则降低阈值（' + gb1.threshold.toFixed(2) + '）拉高召回，F1 从 ' + gb0.f1.toFixed(3) + ' 提到 ' + gb1.f1.toFixed(3) + '——阈值应由误报与漏报成本决定。';
+  }
+  t1 += '</table><div class="hint">' + clsHint + '</div>';
   document.getElementById('phmClsTable').innerHTML = t1;
 
   const bestReg = Object.entries(m.regression).sort((a, b) => a[1].mae - b[1].mae)[0][0];
@@ -1038,14 +1114,19 @@ fetch(dataUrl('data/metrics.json')).then(r => r.json()).then(m => {
   t2 += '</table><div class="hint">线性模型（Ridge）反而最优：说明在当前特征下退化趋势近似线性可解，复杂模型换不来收益——「更复杂的模型不等于更好」是可写进汇报的结论。</div>';
   document.getElementById('phmRegTable').innerHTML = t2;
 
-  if (m.feature_importance){
+  if (m.feature_importance && m.feature_importance.length){
     const max = Math.max(...m.feature_importance.map(x => x.value));
-    document.getElementById('phmFi').innerHTML = '<div style="font-size:13px;font-weight:600;margin-bottom:8px">特征重要性（最优回归模型）</div>' +
+    const methodLabel = m.feature_importance_method ? (' · ' + esc(m.feature_importance_method)) : '';
+    const top2 = m.feature_importance.slice(0, 2);
+    const topHint = top2.length >= 2
+      ? (esc(top2[0].name) + '与' + esc(top2[1].name) + '贡献最高（合计占比 ' + Math.round((top2[0].value + top2[1].value) * 100) + '%），与轴承退化伴随振动抬升和温升的物理机理一致，可作为模型合理性的旁证。')
+      : '与轴承退化的物理机理一致，可作为模型合理性的旁证。';
+    document.getElementById('phmFi').innerHTML = '<div style="font-size:13px;font-weight:600;margin-bottom:8px">特征重要性（最优回归模型' + methodLabel + '）</div>' +
       m.feature_importance.map(x => '<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;font-size:12.5px">' +
         '<span style="width:80px;color:var(--muted)">' + esc(x.name) + '</span>' +
         '<span style="flex:1;background:#eef2f7;height:9px;border-radius:5px;overflow:hidden"><span style="display:block;width:' + (x.value / max * 100).toFixed(0) + '%;height:100%;background:var(--primary)"></span></span>' +
-        '<span style="width:44px;text-align:right;font-variant-numeric:tabular-nums">' + x.value.toFixed(2) + '</span></div>').join('') +
-      '<div class="hint">振动趋势斜率与振动均值贡献最高，与轴承磨损的物理机理一致，可作为模型合理性的旁证。</div>';
+        '<span style="width:44px;text-align:right;font-variant-numeric:tabular-nums">' + x.value.toFixed(3) + '</span></div>').join('') +
+      '<div class="hint">' + topHint + '</div>';
   }
   document.getElementById('phmNote').textContent = m.note;
 }).catch(() => {
@@ -1084,12 +1165,14 @@ const P_V1 = '你是制造业工艺知识助手，根据提供的资料回答问
 const P_V2 = '你是制造业工艺知识助手，必须基于给定资料回答（检索增强生成）。规则：1) 仅依据资料内容回答，句末标注引用编号如 [1]；2) 资料未覆盖需明确说明「以下为知识库之外的通用经验」；3) 无法从资料得出时直接说明，不得编造参数。';
 const JUDGE = '你是严格的评审。给定问题、参考资料与一份回答，按三项各打 1–5 分：traceability（是否标注引用编号）、groundedness（是否有资料支撑、未编造）、clarity（结构清晰）。只输出 JSON：{"traceability":n,"groundedness":n,"clarity":n,"comment":"一句话理由"}。';
 
+let abController = null;
 document.getElementById('abRun').onclick = async () => {
-  if (!modelsReady || !kbLoaded) return;
-  const btn = document.getElementById('abRun');
+  if (!modelsReady || !kbLoaded || busyCount > 0) return;
   const prog = document.getElementById('abProgress');
   const box = document.getElementById('abResult');
-  btn.disabled = true;
+  document.getElementById('abRun').style.display = 'none';
+  document.getElementById('abStop').style.display = '';
+  abController = new AbortController();
   box.innerHTML = '';
   const rows = [];
   setBusy(1);
@@ -1101,10 +1184,13 @@ document.getElementById('abRun').onclick = async () => {
       const out = {};
       for (const ver of ['V1', 'V2']){
         prog.textContent = '第 ' + (i + 1) + '/' + AB_QUESTIONS.length + ' 题 · ' + ver + ' 生成中…';
-        out[ver] = await streamLLM({ messages: [
-          { role: 'system', content: ver === 'V1' ? P_V1 : P_V2 },
-          { role: 'user', content: '参考资料：\n' + ctx + '\n\n问题：' + q }
-        ]});
+        out[ver] = await streamLLM({
+          messages: [
+            { role: 'system', content: ver === 'V1' ? P_V1 : P_V2 },
+            { role: 'user', content: '参考资料：\n' + ctx + '\n\n问题：' + q }
+          ],
+          signal: abController.signal
+        });
       }
       const scores = {};
       for (const ver of ['V1', 'V2']){
@@ -1114,6 +1200,7 @@ document.getElementById('abRun').onclick = async () => {
             { role: 'system', content: JUDGE },
             { role: 'user', content: '问题：' + q + '\n\n参考资料：\n' + ctx + '\n\n待评回答：\n' + out[ver] }
           ],
+          signal: abController.signal,
           jsonMode: true
         });
         try { scores[ver] = parseJSONLoose(raw); }
@@ -1130,28 +1217,37 @@ document.getElementById('abRun').onclick = async () => {
       return res;
     };
     const a1 = avg('V1'), a2 = avg('V2');
+    const v2Wins = a2.total >= a1.total;
     let html = '<table><tr><th>版本</th><th>可溯源</th><th>有据可依</th><th>清晰度</th><th>均分</th></tr>' +
-      '<tr><td>V1 无约束</td>' + cell(a1.traceability.toFixed(2)) + cell(a1.groundedness.toFixed(2)) + cell(a1.clarity.toFixed(2)) + cell('<b>' + a1.total.toFixed(2) + '</b>') + '</tr>' +
-      '<tr class="best"><td>V2 引用 + 拒答约束</td>' + cell(a2.traceability.toFixed(2)) + cell(a2.groundedness.toFixed(2)) + cell(a2.clarity.toFixed(2)) + cell('<b>' + a2.total.toFixed(2) + '</b>') + '</tr></table>';
+      '<tr class="' + (v2Wins ? '' : 'best') + '"><td>V1 无约束</td>' + cell(a1.traceability.toFixed(2)) + cell(a1.groundedness.toFixed(2)) + cell(a1.clarity.toFixed(2)) + cell('<b>' + a1.total.toFixed(2) + '</b>') + '</tr>' +
+      '<tr class="' + (v2Wins ? 'best' : '') + '"><td>V2 引用 + 拒答约束</td>' + cell(a2.traceability.toFixed(2)) + cell(a2.groundedness.toFixed(2)) + cell(a2.clarity.toFixed(2)) + cell('<b>' + a2.total.toFixed(2) + '</b>') + '</tr></table>';
     html += '<div class="note" style="margin-top:12px">结论：V2 均分变动 ' + (a2.total - a1.total >= 0 ? '+' : '') + (a2.total - a1.total).toFixed(2) +
       '，其中「可溯源」变化 ' + (a2.traceability - a1.traceability >= 0 ? '+' : '') + (a2.traceability - a1.traceability).toFixed(2) +
       '。提示词约束显著影响可审计性，但事实正确性的上限由知识库与检索质量决定——RAG 的瓶颈在检索，提示词只决定输出是否守规矩。</div>';
     html += '<div style="margin-top:12px">' + rows.map((r, i) =>
       '<div style="border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px">' +
       '<div style="font-size:12.5px;font-weight:600;margin-bottom:6px">Q' + (i + 1) + '. ' + esc(r.q) + '</div>' +
-      '<div style="font-size:12px;color:var(--muted);line-height:1.7"><b>V1（' + (r.scores.V1.traceability || 0) + '/' + (r.scores.V1.groundedness || 0) + '/' + (r.scores.V1.clarity || 0) + '）</b> ' + esc((r.out.V1 || '').slice(0, 150)) + '…</div>' +
-      '<div style="font-size:12px;color:var(--muted);line-height:1.7;margin-top:4px"><b>V2（' + (r.scores.V2.traceability || 0) + '/' + (r.scores.V2.groundedness || 0) + '/' + (r.scores.V2.clarity || 0) + '）</b> ' + esc((r.out.V2 || '').slice(0, 150)) + '…</div>' +
+      '<div style="font-size:12px;color:var(--muted);line-height:1.7"><b>V1（' + (r.scores.V1.traceability || 0) + '/' + (r.scores.V1.groundedness || 0) + '/' + (r.scores.V1.clarity || 0) + '）</b> ' + esc((r.out.V1 || '').slice(0, 150)) + '…<br><span>评审：' + esc(r.scores.V1.comment || '—') + '</span></div>' +
+      '<div style="font-size:12px;color:var(--muted);line-height:1.7;margin-top:6px"><b>V2（' + (r.scores.V2.traceability || 0) + '/' + (r.scores.V2.groundedness || 0) + '/' + (r.scores.V2.clarity || 0) + '）</b> ' + esc((r.out.V2 || '').slice(0, 150)) + '…<br><span>评审：' + esc(r.scores.V2.comment || '—') + '</span></div>' +
       '</div>').join('') + '</div>';
     box.innerHTML = html;
     prog.textContent = '完成，共 ' + (AB_QUESTIONS.length * 4) + ' 次模型调用';
   }catch(err){
-    box.innerHTML = '<span style="color:var(--danger)">' + esc(llmErrorMessage(err)) + '</span>';
-    prog.textContent = '实验中断';
+    if (err?.name === 'AbortError'){
+      box.innerHTML = '<span class="hint">实验已手动中止。</span>';
+      prog.textContent = '已中止';
+    } else {
+      box.innerHTML = '<span style="color:var(--danger)">' + esc(llmErrorMessage(err)) + '</span>';
+      prog.textContent = '实验中断';
+    }
   }finally{
     setBusy(-1);
-    btn.disabled = false;
+    abController = null;
+    document.getElementById('abRun').style.display = '';
+    document.getElementById('abStop').style.display = 'none';
   }
 };
+document.getElementById('abStop').onclick = () => abController && abController.abort();
 </script>
 </body>
 </html>

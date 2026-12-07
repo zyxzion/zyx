@@ -17,7 +17,6 @@ RAG 检索效果评估：关键词基线 vs 向量检索（bge-small-zh-v1.5）
 """
 import json
 import os
-import re
 
 import numpy as np
 import onnxruntime as ort

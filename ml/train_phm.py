@@ -15,6 +15,8 @@ import json
 import os
 
 import numpy as np
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 from sklearn.ensemble import GradientBoostingClassifier, GradientBoostingRegressor, RandomForestClassifier, RandomForestRegressor
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.metrics import f1_score, mean_absolute_error, precision_score, recall_score, roc_auc_score
@@ -134,11 +136,23 @@ def main():
 
     best_reg = min(reg_results.items(), key=lambda kv: kv[1]["mae"])[0]
     best_reg_model = regressors[best_reg]
+    names = ["振动均值", "振动标准差", "振动趋势", "温度均值", "温度趋势", "温振比"]
     fi = None
+    fi_method = None
     if hasattr(best_reg_model, "feature_importances_"):
-        names = ["振动均值", "振动标准差", "振动趋势", "温度均值", "温度趋势", "温振比"]
+        vals = best_reg_model.feature_importances_
+        fi_method = "树模型分裂增益占比"
         fi = [{"name": n, "value": round(float(v), 3)} for n, v in
-              sorted(zip(names, best_reg_model.feature_importances_), key=lambda x: -x[1])]
+              sorted(zip(names, vals), key=lambda x: -x[1])]
+    elif hasattr(best_reg_model, "steps") and hasattr(best_reg_model.steps[-1][1], "coef_"):
+        coefs = np.abs(best_reg_model.steps[-1][1].coef_)
+        total = float(coefs.sum())
+        vals = coefs / total if total > 0 else coefs
+        fi_method = "标准化回归系数绝对值占比"
+        fi = [{"name": n, "value": round(float(v), 3)} for n, v in
+              sorted(zip(names, vals), key=lambda x: -x[1])]
+
+    best_cls = max(opt_results.items(), key=lambda kv: kv[1]["f1"])[0]
 
     out = {
         "dataset": {
@@ -154,12 +168,15 @@ def main():
         "classification_tuned": opt_results,
         "regression": reg_results,
         "feature_importance": fi,
-        "best_model": {"classifier": "GradientBoosting", "regressor": best_reg},
+        "feature_importance_method": fi_method,
+        "best_model": {"classifier": best_cls, "regressor": best_reg},
         "note": "合成数据基于轴承退化机理（指数磨损 + 工况波动 + 传感器噪声），指标用于验证方法链路，不代表真实产线精度。",
     }
 
-    os.makedirs("data", exist_ok=True)
-    with open("data/metrics.json", "w", encoding="utf-8") as f:
+    data_dir = os.path.join(ROOT, "data")
+    metrics_path = os.path.join(data_dir, "metrics.json")
+    os.makedirs(data_dir, exist_ok=True)
+    with open(metrics_path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=2)
 
     print("=== 异常检测（距失效<=12h，默认阈值 0.5）===")

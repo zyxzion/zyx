@@ -143,7 +143,7 @@
 
     // 兜底：24 秒彻底放弃等待，露出内容（避免遮罩永久遮挡）
     setTimeout(function(){
-      if (!done) { text.textContent = '加载较慢，演示页面可能已在下方就绪'; }
+      if (!done) { text.textContent = '加载较慢，演示页面可能已在下方就绪'; finish(); }
     }, 24000);
   })();
 </script>

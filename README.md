@@ -79,18 +79,18 @@ python ml/eval_rag.py      # 输出 data/rag_eval.json
 | 模型 | 默认阈值 P / R / F1 | 寻优阈值 | 寻优后 P / R / F1 | AUC |
 |---|---|---|---|---|
 | LogisticRegression | 0.482 / 0.938 / 0.637 | 0.76 | 0.565 / 0.819 / **0.669** | 0.976 |
-| RandomForest | 0.502 / 0.868 / 0.636 | 0.60 | 0.537 / 0.812 / 0.646 | 0.971 |
-| GradientBoosting | 0.681 / 0.562 / 0.616 | 0.22 | 0.536 / 0.826 / 0.650 | 0.962 |
+| RandomForest | 0.611 / 0.743 / 0.671 | 0.34 | 0.517 / 0.861 / 0.646 | 0.963 |
+| GradientBoosting | 0.678 / 0.556 / 0.611 | 0.24 | 0.542 / 0.806 / 0.648 | 0.962 |
 
 - 剩余寿命回归（≤48h 区间）：
 
 | 模型 | MAE | RMSE |
 |---|---|---|
 | **Ridge** | **6.76h** | **8.19h** |
-| GradientBoostingRegressor | 6.81h | 8.33h |
+| GradientBoostingRegressor | 6.81h | 8.34h |
 | RandomForestRegressor | 7.04h | 8.56h |
 
-**两个可汇报的结论**：① 阈值寻优把 F1 从 0.616 提到 0.669，代价是精确率/召回率重新分配——阈值应由停机成本决定，而非固定 0.5；② 线性模型（Ridge）优于树模型，说明当前特征下退化趋势近似线性可解，**更复杂的模型并不必然更好**。
+**两个可汇报的结论**：① 阈值寻优把 LogisticRegression 的 F1 从 0.637 提到 0.669（GradientBoosting 从 0.611 提到 0.648），代价是精确率/召回率重新分配——阈值应由停机成本决定，而非固定 0.5；② 线性模型（Ridge）优于树模型，说明当前特征下退化趋势近似线性可解，**更复杂的模型并不必然更好**。
 
 ### 2. RAG 检索评估（`python ml/eval_rag.py`）
 
@@ -116,7 +116,7 @@ python ml/eval_rag.py      # 输出 data/rag_eval.json
 ## 四、工程实现要点
 
 - **免密钥调用**：浏览器端通过云 SDK 直连模型网关，前端不含任何长期密钥；配置全部来自云服务 `publicConfig`
-- **本地语义向量**：`bge-small-zh-v1.5`（q8 ONNX，24MB）经 Transformers.js 在浏览器 WASM/WebGPU 本地推理，不依赖任何 embedding 后端；模型未就绪时自动降级到关键词检索，保证 RAG 可用
+- **本地语义向量**：`bge-small-zh-v1.5`（q8 ONNX，24MB）经 Transformers.js 在浏览器 WASM/WebGPU 本地推理，切入「研发 / 验证」页时按需懒加载并将文档向量缓存在 `localStorage`，不依赖任何 embedding 后端；设定相似度阈值过滤域外提问，模型未就绪时自动降级到关键词检索，保证 RAG 可用
 - **强制系统提示词**：每个调用点 `messages[0]` 均为领域角色 system 消息（SDK 不提供默认值）
 - **流式与中断**：全部 `stream: true` + `AbortController`，保留已生成内容并支持停止
 - **错误分支**：能力未开 / 需登录 / 模型未授权 / 限流 / 网关故障 / Origin 不匹配，分别给出可执行提示
@@ -130,7 +130,7 @@ python ml/eval_rag.py      # 输出 data/rag_eval.json
 ## 五、复现方式
 
 ```bash
-pip install numpy pandas scikit-learn onnxruntime
+pip install numpy scikit-learn onnxruntime
 python ml/train_phm.py     # 生成 data/metrics.json
 python ml/eval_rag.py      # 生成 data/rag_eval.json（关键词 + 向量对比）
 # index.html 需经 HTTP 访问（应用入口），因为页面要 fetch data/*.json 与本地模型
