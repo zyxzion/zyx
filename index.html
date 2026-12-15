@@ -104,11 +104,6 @@ label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 4px}
 .metric{border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-align:center}
 .metric .v{font-size:20px;font-weight:700}
 .metric .k{font-size:11.5px;color:var(--muted);margin-top:2px}
-.status-pill{padding:4px 12px;border-radius:20px;font-size:12px;background:#e5e7eb;color:var(--muted)}
-.status-pill.on{background:#e7f6ef;color:var(--ok)}
-.status-pill.err{background:var(--danger-bg);color:var(--danger)}
-.modelrow{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
-.modelrow select{width:auto;min-width:210px}
 .tabs{display:none}.tabs.active{display:block}
 .cursor{display:inline-block;width:7px;height:14px;background:var(--primary);animation:blink 1s infinite;vertical-align:-2px}
 @keyframes blink{50%{opacity:0}}
@@ -147,13 +142,6 @@ footer{max-width:1100px;margin:0 auto;padding:0 16px 32px;color:var(--muted);fon
 </header>
 
 <div class="wrap">
-  <div class="modelrow">
-    <span class="status-pill" id="cloudStatus">正在连接云服务…</span>
-    <label style="margin:0;font-size:12.5px">模型</label>
-    <select id="modelSelect"></select>
-    <span class="hint" id="usageInfo" style="margin:0"></span>
-  </div>
-
   <nav>
     <button class="active" data-tab="prod">生产制造</button>
     <button data-tab="mkt">市场营销</button>
@@ -380,18 +368,12 @@ footer{max-width:1100px;margin:0 auto;padding:0 16px 32px;color:var(--muted);fon
 const DATA_VERSION = 'v3';
 const dataUrl = p => p + '?v=' + DATA_VERSION;
 const publicConfig = {
-  endpoint: 'https://ai-production-line.app.workbuddy.host',
+  endpoint: 'https://lightweight-llm-rag-assistant.app.workbuddy.host',
   oauthRelayBaseUrl: 'https://www.workbuddy.cn/v2/as/genie-baas/oauth',
-  publishableKey: 'wbpk_3aKYF7vBqkHGH87aH0FnZd_E9jUCGIXC1IQPLkS82wxm3L331uZD5bB'
+  publishableKey: 'wbpk_jGcx328qWJw4T5QLi1VaB9_pwwmgFFoa0eqQdryw2VjLJnPVD8wAUMI'
 };
-let cloud = null, currentModel = null, modelsReady = false, busyCount = 0;
-let sessionTokens = 0;
-
-function setCloudStatus(state, text){
-  const el = document.getElementById('cloudStatus');
-  el.className = 'status-pill ' + (state || '');
-  el.textContent = text;
-}
+const FIXED_MODEL = 'hy4flash-free';
+let cloud = null, currentModel = FIXED_MODEL, modelsReady = false, busyCount = 0;
 
 async function initCloud(){
   try{
@@ -403,24 +385,16 @@ async function initCloud(){
     });
     const models = await cloud.llm.models.list();
     const usable = models.filter(m => m.disabled !== true);
-    const sel = document.getElementById('modelSelect');
-    sel.innerHTML = '';
-    if (!usable.length){ modelsReady = false; setCloudStatus('err', '无可用模型'); return; }
-    for (const m of usable){
-      const o = document.createElement('option');
-      o.value = m.id;
-      o.textContent = (m.name || m.id) + (m.id !== (m.name || m.id) ? ' · ' + m.id : '');
-      sel.appendChild(o);
+    if (!usable.some(m => m.id === FIXED_MODEL)){
+      modelsReady = false;
+      console.error('固定模型不可用：', FIXED_MODEL);
+      return;
     }
-    const pref = usable.find(m => m.id === 'hunyuan-chat') || usable.find(m => m.id === 'auto') || usable[0];
-    sel.value = pref.id; currentModel = pref.id;
-    sel.onchange = () => { currentModel = sel.value; };
+    currentModel = FIXED_MODEL;
     modelsReady = true;
-    setCloudStatus('on', '云服务已连接 · 大模型就绪');
   }catch(err){
     modelsReady = false;
-    setCloudStatus('err', '云服务连接失败');
-    console.error(err);
+    console.error('云服务连接失败：', err);
   }finally{
     setBusy(0);
   }
@@ -435,7 +409,6 @@ async function streamLLM({ messages, onDelta, signal, jsonMode }){
     model: currentModel,
     messages,
     stream: true,
-    stream_options: { include_usage: true },
     signal
   };
   if (jsonMode) body.response_format = { type: 'json_object' };
@@ -443,10 +416,6 @@ async function streamLLM({ messages, onDelta, signal, jsonMode }){
     const delta = chunk.choices[0]?.delta;
     if (delta?.content){ full += delta.content; if (onDelta) onDelta(delta.content); }
     if (delta?.refusal && onDelta) onDelta('\n[模型拒答]');
-    if (chunk.usage){
-      sessionTokens = chunk.usage.total_tokens;
-      document.getElementById('usageInfo').textContent = '最近一次调用 tokens：' + sessionTokens;
-    }
   }
   return full;
 }
@@ -455,7 +424,7 @@ function llmErrorMessage(err){
   const code = err?.error?.code || err?.message || 'unknown';
   if (code === 'capability_disabled') return '该应用的大模型能力未开启，请在控制台开启后重试。';
   if (code === 'login_required') return '当前访问模式需要登录后才能调用模型。';
-  if (code === 'model_not_granted') return '所选模型未对本应用开放，请换一个模型。';
+  if (code === 'model_not_granted') return '固定模型未对本应用开放，请联系应用维护者。';
   if (String(code).startsWith('quota_')) return '调用额度不足或触发限流，请稍后再试。';
   if (String(code).startsWith('gateway_') || String(code).startsWith('model_')) return '模型服务暂时不可用，请重试。';
   if (String(code).startsWith('auth_')) return '云服务鉴权失败（Origin 不匹配），请通过应用入口访问。';

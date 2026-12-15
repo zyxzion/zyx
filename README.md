@@ -4,7 +4,7 @@
 
 > 大模型能力由 WorkBuddy 云服务免密钥提供（无需自备 API Key）；机器学习实验由 Python 离线完成。
 
-**在线演示**：<https://ai-production-line.app.workbuddy.host/?sharecode=332NFU2RM5>（免登录，打开即用；链接须带分享码，去掉分享码返回 403）
+**在线演示**：<https://lightweight-llm-rag-assistant.app.workbuddy.host/?sharecode=LJI7AZM5AE>（免登录，打开即用；链接须带分享码，去掉分享码返回 403）
 
 **源码仓库**：<https://github.com/zyxzion/zyx>　|　**GitHub Pages**：<https://zyxzion.github.io/zyx/>（`docs/` 壳页内嵌演示）
 
