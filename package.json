@@ -1,0 +1,13 @@
+{
+  "name": "mfg-rag-assistant",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "node dev-server.js",
+    "test:render": "node verify/render-test.js",
+    "test:api": "node verify/api-check.js"
+  }
+}

@@ -1,0 +1,19 @@
+# 依赖
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 本地环境与部署缓存
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
+.vercel/
+
+# 临时产物
+_check.js
+*.log
+.vscode/
