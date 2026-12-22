@@ -1,9 +1,9 @@
-// api/chat.js 单元测试与可选线上健康检查（零依赖）
+// edge-functions/api/chat.js 单元测试与可选线上健康检查（零依赖）
 // 用法：
 //   node verify/api-check.js
 //   node verify/api-check.js --url http://127.0.0.1:3000
 import assert from 'node:assert/strict';
-import { GET, POST } from '../api/chat.js';
+import { onRequestGet, onRequestPost } from '../edge-functions/api/chat.js';
 
 const urlIdx = process.argv.indexOf('--url');
 if (urlIdx >= 0) {
@@ -23,11 +23,10 @@ if (urlIdx >= 0) {
 }
 
 function makeReq(body, headers = {}) {
-  return new Request('https://example.vercel.app/api/chat', {
+  return new Request('https://example.edgeone.app/api/chat', {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      host: 'example.vercel.app',
       ...headers
     },
     body: JSON.stringify(body)
@@ -41,20 +40,11 @@ async function test(name, fn) {
   console.log('  PASS ' + name);
 }
 
-const origEnv = {
-  LLM_API_KEY: process.env.LLM_API_KEY,
-  LLM_BASE_URL: process.env.LLM_BASE_URL,
-  LLM_MODEL: process.env.LLM_MODEL
-};
 const origFetch = globalThis.fetch;
 
 try {
-  delete process.env.LLM_API_KEY;
-  delete process.env.LLM_BASE_URL;
-  delete process.env.LLM_MODEL;
-
   await test('缺 Key 时 GET 返回 ok=false', async () => {
-    const r = await GET();
+    const r = await onRequestGet({ env: {} });
     assert.equal(r.status, 200);
     const j = await r.json();
     assert.equal(j.ok, false);
@@ -62,15 +52,17 @@ try {
   });
 
   await test('缺 Key 时 POST 返回 503', async () => {
-    const r = await POST(makeReq({ messages: [{ role: 'user', content: 'hi' }] }));
+    const r = await onRequestPost({
+      request: makeReq({ messages: [{ role: 'user', content: 'hi' }] }),
+      env: {}
+    });
     assert.equal(r.status, 503);
   });
 
-  process.env.LLM_API_KEY = 'test-key-not-real';
-  process.env.LLM_MODEL = 'glm-4-flash';
+  const testEnv = { LLM_API_KEY: 'test-key-not-real', LLM_MODEL: 'glm-4-flash' };
 
   await test('配 Key 后 GET 返回 ok=true 且不泄露 Key', async () => {
-    const r = await GET();
+    const r = await onRequestGet({ env: testEnv });
     const text = await r.text();
     assert.ok(!text.includes('test-key-not-real'));
     const j = JSON.parse(text);
@@ -79,19 +71,40 @@ try {
   });
 
   await test('跨源 Origin 返回 403', async () => {
-    const r = await POST(makeReq(
-      { messages: [{ role: 'user', content: 'hi' }] },
-      { origin: 'https://evil.example.com' }
-    ));
+    const r = await onRequestPost({
+      request: makeReq(
+        { messages: [{ role: 'user', content: 'hi' }] },
+        { origin: 'https://evil.example.com' }
+      ),
+      env: testEnv
+    });
     assert.equal(r.status, 403);
   });
 
   await test('同源 Origin 放行且非法 messages 返回 400', async () => {
-    const r1 = await POST(makeReq({ messages: [] }, { origin: 'https://example.vercel.app' }));
+    const r1 = await onRequestPost({
+      request: makeReq(
+        { messages: [] },
+        { origin: 'https://example.edgeone.app', 'eo-connecting-ip': '198.51.100.10' }
+      ),
+      env: testEnv
+    });
     assert.equal(r1.status, 400);
-    const r2 = await POST(makeReq({ messages: [{ role: 'tool', content: 'x' }] }));
+    const r2 = await onRequestPost({
+      request: makeReq(
+        { messages: [{ role: 'tool', content: 'x' }] },
+        { 'eo-connecting-ip': '198.51.100.11' }
+      ),
+      env: testEnv
+    });
     assert.equal(r2.status, 400);
-    const r3 = await POST(makeReq({ messages: [{ role: 'user', content: 'a'.repeat(25000) }] }));
+    const r3 = await onRequestPost({
+      request: makeReq(
+        { messages: [{ role: 'user', content: 'a'.repeat(25000) }] },
+        { 'eo-connecting-ip': '198.51.100.12' }
+      ),
+      env: testEnv
+    });
     assert.equal(r3.status, 400);
   });
 
@@ -110,11 +123,17 @@ try {
       }), { status: 200, headers: { 'content-type': 'text/event-stream' } });
     };
 
-    const r = await POST(makeReq({
-      model: 'gpt-4o-fake-override',
-      messages: [{ role: 'user', content: '测试' }],
-      jsonMode: true
-    }, { origin: 'https://example.vercel.app' }));
+    const r = await onRequestPost({
+      request: makeReq(
+        {
+          model: 'gpt-4o-fake-override',
+          messages: [{ role: 'user', content: '测试' }],
+          jsonMode: true
+        },
+        { origin: 'https://example.edgeone.app', 'eo-connecting-ip': '198.51.100.20' }
+      ),
+      env: testEnv
+    });
 
     assert.equal(r.status, 200);
     assert.ok(r.headers.get('content-type').includes('text/event-stream'));
@@ -129,10 +148,6 @@ try {
   });
 } finally {
   globalThis.fetch = origFetch;
-  for (const [k, v] of Object.entries(origEnv)) {
-    if (v === undefined) delete process.env[k];
-    else process.env[k] = v;
-  }
 }
 
 console.log(`\n=== 结果: ${pass} 项全部通过 ===`);

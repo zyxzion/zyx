@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import * as chatHandler from './api/chat.js';
+import * as chatHandler from './edge-functions/api/chat.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -51,7 +51,8 @@ async function readBody(req) {
 
 async function handleApi(req, res, url) {
   const method = (req.method || 'GET').toUpperCase();
-  const handler = chatHandler[method];
+  const handlerName = method === 'GET' ? 'onRequestGet' : method === 'POST' ? 'onRequestPost' : null;
+  const handler = handlerName ? chatHandler[handlerName] : null;
   if (typeof handler !== 'function') {
     res.writeHead(405, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ error: 'Method Not Allowed' }));
@@ -75,7 +76,7 @@ async function handleApi(req, res, url) {
   }
 
   const webReq = new Request(url.href, init);
-  const webRes = await handler(webReq);
+  const webRes = await handler({ request: webReq, env: process.env });
 
   const outHeaders = {};
   webRes.headers.forEach((v, k) => { outHeaders[k] = v; });

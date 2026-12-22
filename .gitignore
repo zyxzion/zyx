@@ -11,7 +11,7 @@ Thumbs.db
 .env
 .env.*
 !.env.example
-.vercel/
+.edgeone/
 
 # 临时产物
 _check.js

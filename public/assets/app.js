@@ -45,7 +45,7 @@ async function streamLLM({ messages, onDelta, signal, jsonMode }) {
       throw new Error(data?.error || `请求失败（HTTP ${res.status}）`);
     }
     if (res.status === 404 || res.status === 405) {
-      throw new Error('接口不可用，请用 node dev-server.js 启动本地服务或部署到 Vercel');
+      throw new Error('接口不可用，请用 node dev-server.js 启动本地服务或部署到 EdgeOne Pages');
     }
     throw new Error(`请求失败（HTTP ${res.status}）`);
   }

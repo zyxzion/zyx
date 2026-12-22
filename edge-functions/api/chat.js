@@ -7,7 +7,7 @@ const RATE_LIMIT_MAX = 40;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const ALLOWED_ROLES = new Set(['system', 'user', 'assistant']);
 
-// shortcut: 进程内限流仅对单实例有效，高并发时换 Upstash Redis
+// shortcut: 进程内限流仅对单实例有效，高并发时换 Redis / KV
 const rateBuckets = new Map();
 
 function checkRateLimit(ip) {
@@ -28,6 +28,8 @@ function checkRateLimit(ip) {
 }
 
 function getClientIp(request) {
+  const eoIp = request.headers.get('eo-connecting-ip');
+  if (eoIp) return eoIp.trim();
   const fwd = request.headers.get('x-forwarded-for');
   if (fwd) return fwd.split(',')[0].trim();
   return request.headers.get('x-real-ip') || 'local';
@@ -45,12 +47,29 @@ function isOriginAllowed(request) {
   if (originUrl.hostname === 'localhost' || originUrl.hostname === '127.0.0.1') {
     return true;
   }
-  const host = request.headers.get('x-forwarded-host') || request.headers.get('host');
-  return Boolean(host) && originUrl.host === host;
+  const allowedHosts = new Set();
+  const fwdHost = request.headers.get('x-forwarded-host');
+  if (fwdHost) allowedHosts.add(fwdHost.split(',')[0].trim());
+  const host = request.headers.get('host');
+  if (host) allowedHosts.add(host.trim());
+  try {
+    const reqHost = new URL(request.url).host;
+    if (reqHost) allowedHosts.add(reqHost);
+  } catch {
+    // 忽略异常 request.url
+  }
+  return allowedHosts.has(originUrl.host);
+}
+
+function jsonResp(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8' }
+  });
 }
 
 function jsonError(status, message) {
-  return Response.json({ error: message }, { status });
+  return jsonResp({ error: message }, status);
 }
 
 function validateMessages(messages) {
@@ -73,18 +92,22 @@ function validateMessages(messages) {
   return null;
 }
 
-export async function GET() {
-  return Response.json({
-    ok: Boolean(process.env.LLM_API_KEY),
-    model: process.env.LLM_MODEL || DEFAULT_MODEL
+export async function onRequestGet(context) {
+  const env = context?.env || {};
+  return jsonResp({
+    ok: Boolean(env.LLM_API_KEY),
+    model: env.LLM_MODEL || DEFAULT_MODEL
   });
 }
 
-export async function POST(request) {
+export async function onRequestPost(context) {
+  const request = context?.request;
+  const env = context?.env || {};
+
   if (!isOriginAllowed(request)) {
     return jsonError(403, 'Origin not allowed');
   }
-  const apiKey = process.env.LLM_API_KEY;
+  const apiKey = env.LLM_API_KEY;
   if (!apiKey) {
     return jsonError(503, '服务端未配置 LLM_API_KEY，请在环境变量中设置');
   }
@@ -102,8 +125,8 @@ export async function POST(request) {
   const invalid = validateMessages(body?.messages);
   if (invalid) return jsonError(400, invalid);
 
-  const baseUrl = (process.env.LLM_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, '');
-  const model = process.env.LLM_MODEL || DEFAULT_MODEL;
+  const baseUrl = (env.LLM_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, '');
+  const model = env.LLM_MODEL || DEFAULT_MODEL;
   const payload = {
     model,
     messages: body.messages.map(({ role, content }) => ({ role, content })),
@@ -114,16 +137,20 @@ export async function POST(request) {
     payload.response_format = { type: 'json_object' };
   }
 
+  const fetchInit = {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`
+    },
+    body: JSON.stringify(payload)
+  };
+  if (request.signal) {
+    fetchInit.signal = request.signal;
+  }
+
   try {
-    const upstream = await fetch(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`
-      },
-      body: JSON.stringify(payload),
-      signal: request.signal
-    });
+    const upstream = await fetch(`${baseUrl}/chat/completions`, fetchInit);
 
     if (!upstream.ok) {
       const snippet = (await upstream.text()).slice(0, 300);

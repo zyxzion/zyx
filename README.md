@@ -1,6 +1,6 @@
 # 轻量化 LLM 与本地 RAG 助手
 
-面向制造场景的轻量级单页应用，包含生产、营销、研发三类常用工具，以及离线评估和 Prompt A/B 实验。后端仅保留一个 `/api/chat` 转发函数（Vercel Serverless），API Key 仅保存在服务端环境变量中。
+面向制造场景的轻量级单页应用，包含生产、营销、研发三类常用工具，以及离线评估和 Prompt A/B 实验。后端仅保留一个 `/api/chat` 转发函数（腾讯云 EdgeOne Pages 边缘函数），API Key 仅保存在服务端环境变量中。
 
 ## 功能
 
@@ -12,8 +12,9 @@
 ## 目录结构
 
 ```text
-api/
-  chat.js            # Vercel Node.js 函数，OpenAI 兼容 SSE 转发 + 来源校验/限流
+edge-functions/
+  api/
+    chat.js          # EdgeOne Pages 边缘函数，OpenAI 兼容 SSE 转发 + 来源校验/限流
 public/
   index.html         # 页面入口
   assets/
@@ -28,9 +29,9 @@ ml/
   eval_rag.py        # 关键词基线 vs BGE 向量检索评估
 verify/
   render-test.js     # markdown 渲染与 XSS 断言（25 项）
-  api-check.js       # api/chat.js 单元测试与可选线上健康检查
+  api-check.js       # edge-functions/api/chat.js 单元测试与可选线上健康检查
 dev-server.js        # 零依赖本地开发服务（托管 public/ 并挂载 /api/chat）
-vercel.json          # Vercel 静态目录与函数取消透传配置
+edgeone.json         # EdgeOne Pages 静态输出目录配置
 ```
 
 ## 本地运行
@@ -53,14 +54,15 @@ npm run test:render
 npm run test:api
 ```
 
-## 部署到 Vercel
+## 部署到腾讯云 EdgeOne Pages
 
-1. 将仓库导入 Vercel（Framework Preset 选择 `Other`，配置已写在 `vercel.json`）。
-2. 在 Project Settings → Environment Variables 中添加：
+1. 在腾讯云 EdgeOne Pages（EdgeOne Makers）控制台导入 GitHub 仓库。
+2. 构建设置：构建命令留空，输出目录填 `./public`（`edgeone.json` 已声明）。
+3. 在项目「环境变量」中添加：
    - `LLM_API_KEY`（必填）
    - `LLM_BASE_URL`（可选，默认 `https://open.bigmodel.cn/api/paas/v4`）
    - `LLM_MODEL`（可选，默认 `glm-4-flash`）
-3. 部署完成后访问生成的域名，可通过 `node verify/api-check.js --url https://<your-app>.vercel.app` 确认 `/api/chat` 状态。
+4. 部署完成后访问生成的域名，可通过 `node verify/api-check.js --url https://<your-domain>` 确认 `/api/chat` 状态。
 
 ## 离线实验复现
 
