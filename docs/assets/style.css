@@ -116,19 +116,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   inset: auto 0 -1px 0;
   border-block-end: 2px solid var(--rubric);
 }
-.repo-link {
-  font-size: 12.5px;
-  font-family: var(--font-mono);
-  color: var(--ink-sec);
-  text-decoration: none;
-  border-bottom: 1px solid var(--rule);
-  padding-bottom: 2px;
-  white-space: nowrap;
-}
-.repo-link:hover {
-  color: var(--rubric);
-  border-color: var(--rubric);
-}
 
 .spec-strip {
   border-bottom: 1px solid var(--rule);
