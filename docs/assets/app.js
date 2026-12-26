@@ -23,7 +23,7 @@ const BUSY_BUTTONS = ['diagSend', 'qcGen', 'phmAI', 'mktRun', 'copyRun', 'ragSen
 
 const VIEW_META = {
   rd: '工艺知识检索与参考来源对照',
-  eval: '检索召回率、预测性维护模型与提示词对比',
+  eval: '检索召回率对比与提示词评测',
   prod: '设备故障排查、质检报告与主轴状态趋势',
   mkt: '客户询盘整理与多渠道产品文案'
 };
@@ -768,68 +768,6 @@ document.getElementById('ragStop').onclick = () => ragController && ragControlle
 function cell(v) {
   return `<td class="num">${v}</td>`;
 }
-
-fetch(dataUrl('data/metrics.json'))
-  .then(r => r.json())
-  .then(m => {
-    const d = m.dataset;
-    document.getElementById('phmMeta').textContent =
-      `数据集：${d.runs} 台设备全生命周期（${d.hours_per_run}），共 ${d.samples} 个滑窗样本；训练 ${d.train_runs} 台 / 测试 ${d.test_runs} 台。异常定义：${d.anomaly_definition}。划分：${d.split}。`;
-
-    const tuned = m.classification_tuned || {};
-    const bestCls = Object.keys(tuned).length
-      ? Object.entries(tuned).sort((a, b) => b[1].f1 - a[1].f1)[0][0]
-      : Object.entries(m.classification).sort((a, b) => b[1].f1 - a[1].f1)[0][0];
-    let t1 = '<div class="pane-heading" style="margin-bottom:8px">异常检测（距失效 ≤12h，F1 为主指标）</div><div class="table-wrapper" tabindex="0" role="region" aria-label="异常检测模型指标"><table><tr><th>模型</th><th>默认阈值 P / R / F1</th><th>寻优阈值</th><th>寻优后 P / R / F1</th><th>AUC</th></tr>';
-    for (const [name, v] of Object.entries(m.classification)) {
-      const o = tuned[name];
-      t1 += `<tr class="${name === bestCls ? 'best' : ''}"><td>${esc(name)}</td>` +
-        `<td class="num">${v.precision.toFixed(3)} / ${v.recall.toFixed(3)} / <b>${v.f1.toFixed(3)}</b></td>` +
-        `<td class="num">${o ? o.threshold.toFixed(2) : '—'}</td>` +
-        `<td class="num">${o ? `${o.precision.toFixed(3)} / ${o.recall.toFixed(3)} / <b>${o.f1.toFixed(3)}</b>` : '—'}</td>` +
-        cell(v.auc.toFixed(3)) + '</tr>';
-    }
-    const lr0 = m.classification.LogisticRegression;
-    const lr1 = tuned.LogisticRegression;
-    const gb0 = m.classification.GradientBoosting;
-    const gb1 = tuned.GradientBoosting;
-    let clsHint = '阈值应由误报与漏报成本决定，而非固定 0.5。';
-    if (lr0 && lr1 && gb0 && gb1) {
-      clsHint = `阈值寻优：LogisticRegression 提高阈值（${lr1.threshold.toFixed(2)}）后 F1 从 ${lr0.f1.toFixed(3)} 提升至 ${lr1.f1.toFixed(3)}；GradientBoosting 降低阈值（${gb1.threshold.toFixed(2)}）后 F1 从 ${gb0.f1.toFixed(3)} 提升至 ${gb1.f1.toFixed(3)}。具体阈值应结合停机与误报成本权衡。`;
-    }
-    t1 += `</table></div><div class="hint">${clsHint}</div>`;
-    document.getElementById('phmClsTable').innerHTML = t1;
-
-    const bestReg = Object.entries(m.regression).sort((a, b) => a[1].mae - b[1].mae)[0][0];
-    let t2 = '<div class="pane-heading" style="margin-bottom:8px">剩余寿命回归（≤48h 区间，绿色为最优）</div><div class="table-wrapper" tabindex="0" role="region" aria-label="剩余寿命回归指标"><table><tr><th>模型</th><th>MAE（小时）</th><th>RMSE（小时）</th></tr>';
-    for (const [name, v] of Object.entries(m.regression)) {
-      t2 += `<tr class="${name === bestReg ? 'best' : ''}"><td>${esc(name)}</td>${cell(v.mae.toFixed(2))}${cell(v.rmse.toFixed(2))}</tr>`;
-    }
-    t2 += '</table></div><div class="hint">当前特征下线性模型（Ridge）MAE 最低，说明退化趋势近似线性可解，树模型并未带来额外收益。</div>';
-    document.getElementById('phmRegTable').innerHTML = t2;
-
-    if (m.feature_importance && m.feature_importance.length) {
-      const max = Math.max(...m.feature_importance.map(x => x.value));
-      const methodLabel = m.feature_importance_method ? ` · ${esc(m.feature_importance_method)}` : '';
-      const top2 = m.feature_importance.slice(0, 2);
-      const topHint = top2.length >= 2
-        ? `${esc(top2[0].name)}与${esc(top2[1].name)}贡献最高（合计 ${Math.round((top2[0].value + top2[1].value) * 100)}%），与轴承退化伴随振动抬升和温升一致。`
-        : '与轴承退化机理一致。';
-      document.getElementById('phmFi').innerHTML =
-        `<div style="font-size:13px;font-weight:600;margin-bottom:8px">特征重要性（最优回归模型${methodLabel}）</div>` +
-        m.feature_importance.map(x =>
-          '<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;font-size:12.5px">' +
-          `<span style="width:80px;color:var(--muted)">${esc(x.name)}</span>` +
-          `<span style="flex:1;background:#eef2f7;height:9px;border-radius:5px;overflow:hidden"><span style="display:block;width:${(x.value / max * 100).toFixed(0)}%;height:100%;background:var(--primary)"></span></span>` +
-          `<span style="width:44px;text-align:right;font-variant-numeric:tabular-nums">${x.value.toFixed(3)}</span></div>`
-        ).join('') +
-        `<div class="hint">${topHint}</div>`;
-    }
-    document.getElementById('phmNote').textContent = m.note;
-  })
-  .catch(() => {
-    document.getElementById('phmMeta').textContent = '指标文件加载失败，请确认 data/metrics.json 可通过 HTTP 访问。';
-  });
 
 fetch(dataUrl('data/rag_eval.json'))
   .then(r => r.json())

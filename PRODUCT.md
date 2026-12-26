@@ -21,7 +21,7 @@ Viewed primarily on desktop/laptop browsers (1280px–1920px, including 1366/144
 ## Capabilities and Constraints
 - Must preserve all 4 functional domains and 7 working tools:
   1. 研发技术 (R&D / Lead focus): 工艺知识问答（本地 BGE 父子切块 RAG，支持标签筛选、命中子块与余弦相似度展示、完整父文档回填、0.45 拒答与关键词降级）
-  2. 效果验证 (Evaluation): PHM 异常检测与 RUL 回归离线指标表、RAG Hit@K/MRR 对比、Prompt A/B（LLM-as-Judge）、数据说明与局限
+  2. 效果验证 (Evaluation): RAG Hit@K/MRR 对比、Prompt A/B（LLM-as-Judge）、数据说明与局限
   3. 生产制造 (Production): 设备故障多轮诊断（含 4 个典型故障预设）、质检报告生成、48h 主轴振动/温度预测性维护看板与 RUL 外推
   4. 市场营销 (Marketing): 客户询盘结构化分级（JSON + 示例切换）、三渠道文案生成
 - Zero-build static architecture (`public/` synced to `docs/` via `npm run sync:pages`); no React/Vite/Tailwind build step; preserve all existing DOM element IDs or update `app.js` cleanly so all 4 test suites (`test:render`, `test:api`, `test:chunker`, `test:demo`) continue to pass.

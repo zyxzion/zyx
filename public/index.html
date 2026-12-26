@@ -121,22 +121,6 @@
     <div class="module">
       <div class="module-head">
         <div class="module-title">
-          <h2>预测性维护模型离线评估</h2>
-          <span class="stamp">Python · scikit-learn</span>
-        </div>
-        <p class="module-desc" id="phmMeta">加载中…</p>
-      </div>
-      <div class="module-body">
-        <div id="phmClsTable"></div>
-        <div id="phmRegTable" style="margin-top:16px"></div>
-        <div id="phmFi" style="margin-top:16px"></div>
-        <div class="note" style="margin-top:14px" id="phmNote"></div>
-      </div>
-    </div>
-
-    <div class="module">
-      <div class="module-head">
-        <div class="module-title">
           <h2>Prompt A/B 实验</h2>
           <span class="stamp">LLM-as-Judge</span>
         </div>
@@ -166,9 +150,7 @@
       </div>
       <div class="module-body">
         <div class="kv">
-          <div class="k">数据来源</div><div>PHM 时序为基于轴承退化机理的合成数据（指数磨损 + 工况波动 + 传感器噪声），实际落地需接入设备历史数据重训。</div>
-          <div class="k">防泄漏</div><div>按设备分组划分训练与测试集（GroupShuffle），避免同设备相邻窗口同时进入两侧。</div>
-          <div class="k">阈值选择</div><div>分类阈值只在训练集 GroupKFold 上寻优，测试集不参与调参。</div>
+          <div class="k">模拟数据</div><div>「生产制造」中的预测性维护看板使用 48h 模拟振动/温度曲线演示告警与趋势外推，实际落地需接入设备真实传感器数据。</div>
           <div class="k">检索局限</div><div id="evalLimitText">当前为 30 篇父文档 / 81 个子块 / 40 条查询，BGE 向量检索 Hit@1 = 0.950（关键词基线 0.825），仍有 1 条口语查询未进 Top-3；后续可补 BM25+向量混合检索与 Rerank。</div>
           <div class="k">限流保护</div><div>前端按钮互斥防连点，服务端 `/api/chat` 限制单 IP 频率并校验来源与输入长度。</div>
         </div>
@@ -324,6 +306,6 @@
   </section>
 </main>
 
-<script type="module" src="assets/app.js?v=20261227-clean"></script>
+<script type="module" src="assets/app.js?v=20261227-eval"></script>
 </body>
 </html>
