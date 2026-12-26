@@ -19,8 +19,8 @@ Unlike mock AI demos or bloated multi-service stacks, every retrieval score in t
 Viewed primarily on desktop/laptop browsers (1280px–1920px, including 1366/1440px office screens) and occasionally mobile phones via QR/resume link. Dual-hosted: permanent GitHub Pages interactive demo (`https://zyxzion.github.io/zyx/`, real browser BGE retrieval + local demo LLM responses) and Tencent EdgeOne Pages / local `node dev-server.js` (live `/api/chat` SSE proxy keeping `LLM_API_KEY` server-side).
 
 ## Capabilities and Constraints
-- Must preserve all 4 functional domains and 8 working tools:
-  1. 研发技术 (R&D / Lead focus): 工艺知识问答（本地 BGE 父子切块 RAG，支持标签筛选、命中子块与余弦相似度展示、完整父文档回填、0.45 拒答与关键词降级）+ 专利交底书初稿
+- Must preserve all 4 functional domains and 7 working tools:
+  1. 研发技术 (R&D / Lead focus): 工艺知识问答（本地 BGE 父子切块 RAG，支持标签筛选、命中子块与余弦相似度展示、完整父文档回填、0.45 拒答与关键词降级）
   2. 效果验证 (Evaluation): PHM 异常检测与 RUL 回归离线指标表、RAG Hit@K/MRR 对比、Prompt A/B（LLM-as-Judge）、数据说明与局限
   3. 生产制造 (Production): 设备故障多轮诊断（含 4 个典型故障预设）、质检报告生成、48h 主轴振动/温度预测性维护看板与 RUL 外推
   4. 市场营销 (Marketing): 客户询盘结构化分级（JSON + 示例切换）、三渠道文案生成

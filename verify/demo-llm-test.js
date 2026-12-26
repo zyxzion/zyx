@@ -9,7 +9,6 @@ import {
   MKT_SYSTEM,
   COPY_SYSTEM,
   RAG_SYSTEM,
-  PAT_SYSTEM,
   AB_V1,
   AB_V2,
   AB_JUDGE,
@@ -76,7 +75,6 @@ assert.ok(buildDemoReply({ messages: [{ role: 'system', content: DIAG_SYSTEM }, 
 assert.ok(buildDemoReply({ messages: [{ role: 'system', content: QC_SYSTEM }, { role: 'user', content: '【批次/产品】LOT-1' }] }).includes('一、批次判定'));
 assert.ok(buildDemoReply({ messages: [{ role: 'system', content: PHM_SYSTEM }, { role: 'user', content: '振动 4.8' }] }).includes('一、数据判读'));
 assert.ok(buildDemoReply({ messages: [{ role: 'system', content: COPY_SYSTEM }, { role: 'user', content: '产品与卖点：6061-T6' }] }).includes('## 官网产品页'));
-assert.ok(buildDemoReply({ messages: [{ role: 'system', content: PAT_SYSTEM }, { role: 'user', content: '实验记录：\n水温 30℃' }] }).includes('## 一、技术领域'));
 
 // 流式与 Abort 支持
 let streamed = '';

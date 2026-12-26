@@ -1,6 +1,6 @@
-import { esc, renderMD, streamTo, parseJSONLoose } from './markdown.js?v=20261227-copy';
-import { CHUNK_CONFIG, buildParentChildChunks, aggregateParentHits } from './chunker.js?v=20261227-copy';
-import { isStaticDemoHost, streamDemoLLM } from './demo-llm.js?v=20261227-copy';
+import { esc, renderMD, streamTo, parseJSONLoose } from './markdown.js?v=20261227-clean';
+import { CHUNK_CONFIG, buildParentChildChunks, aggregateParentHits } from './chunker.js?v=20261227-clean';
+import { isStaticDemoHost, streamDemoLLM } from './demo-llm.js?v=20261227-clean';
 import {
   DIAG_WELCOME,
   DIAG_SYSTEM,
@@ -10,20 +10,19 @@ import {
   MKT_SYSTEM,
   COPY_SYSTEM,
   RAG_SYSTEM,
-  PAT_SYSTEM,
   AB_QUESTIONS,
   AB_V1,
   AB_V2,
   AB_JUDGE
-} from './prompts.js?v=20261227-copy';
+} from './prompts.js?v=20261227-clean';
 
 const DATA_VERSION = 'v6';
 const STATIC_DEMO = isStaticDemoHost(window.location.hostname);
 const dataUrl = p => `${p}?v=${DATA_VERSION}`;
-const BUSY_BUTTONS = ['diagSend', 'qcGen', 'phmAI', 'mktRun', 'copyRun', 'ragSend', 'patRun', 'abRun'];
+const BUSY_BUTTONS = ['diagSend', 'qcGen', 'phmAI', 'mktRun', 'copyRun', 'ragSend', 'abRun'];
 
 const VIEW_META = {
-  rd: '工艺知识库与专利交底书辅助',
+  rd: '工艺知识检索与参考来源对照',
   eval: '检索召回率、预测性维护模型与提示词对比',
   prod: '设备故障排查、质检报告与主轴状态趋势',
   mkt: '客户询盘整理与多渠道产品文案'
@@ -764,38 +763,6 @@ document.getElementById('ragInput').addEventListener('keydown', e => {
   }
 });
 document.getElementById('ragStop').onclick = () => ragController && ragController.abort();
-
-/* ============ 研发②：专利交底书 ============ */
-let patController = null;
-document.getElementById('patRun').onclick = async () => {
-  if (busyCount > 0) return;
-  const txt = document.getElementById('patInput').value.trim();
-  const out = document.getElementById('patOut');
-  if (!txt) return;
-  out.innerHTML = '';
-  const stream = streamTo(out);
-  document.getElementById('patRun').style.display = 'none';
-  document.getElementById('patStop').style.display = '';
-  patController = new AbortController();
-  setBusy(1);
-  try {
-    const messages = [
-      { role: 'system', content: PAT_SYSTEM },
-      { role: 'user', content: '实验记录：\n' + txt }
-    ];
-    await streamLLM({ messages, signal: patController.signal, onDelta: t => stream.push(t) });
-    stream.flush();
-  } catch (err) {
-    stream.push('\n\n' + (err?.name === 'AbortError' ? '[已停止生成]' : formatError(err)));
-    stream.flush();
-  } finally {
-    setBusy(-1);
-    patController = null;
-    document.getElementById('patRun').style.display = '';
-    document.getElementById('patStop').style.display = 'none';
-  }
-};
-document.getElementById('patStop').onclick = () => patController && patController.abort();
 
 /* ============ 效果验证：离线评估产物 ============ */
 function cell(v) {

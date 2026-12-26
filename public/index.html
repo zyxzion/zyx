@@ -4,17 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>轻量化 LLM 与本地 RAG 助手 · 工艺手册工作台</title>
-<link rel="stylesheet" href="assets/style.css?v=20261227-copy">
+<link rel="stylesheet" href="assets/style.css?v=20261227-clean">
 </head>
 <body>
 
 <header class="site-head">
   <div class="head-title-wrap">
     <h1>轻量化 LLM 与本地 RAG 助手</h1>
-    <span class="head-sub" id="viewSub">工艺知识库与制造场景辅助工具</span>
+    <span class="head-sub" id="viewSub">工艺知识检索与参考来源对照</span>
   </div>
   <nav class="site-nav" role="tablist" aria-label="功能模块">
-    <button type="button" role="tab" id="tab-btn-rd" class="active" aria-selected="true" data-tab="rd">研发与 RAG</button>
+    <button type="button" role="tab" id="tab-btn-rd" class="active" aria-selected="true" data-tab="rd">工艺知识库</button>
     <button type="button" role="tab" id="tab-btn-eval" aria-selected="false" data-tab="eval">效果验证</button>
     <button type="button" role="tab" id="tab-btn-prod" aria-selected="false" data-tab="prod">生产制造</button>
     <button type="button" role="tab" id="tab-btn-mkt" aria-selected="false" data-tab="mkt">市场营销</button>
@@ -39,7 +39,7 @@
 </div>
 
 <main class="workspace">
-  <!-- 研发与 RAG（默认首屏：中缝编号标尺双栏对照） -->
+  <!-- 工艺知识库（默认首屏：双栏对照） -->
   <section class="tabs active" id="tab-rd" role="tabpanel" aria-labelledby="tab-btn-rd">
     <div class="ref-sheet">
       <div class="sheet-col left">
@@ -100,25 +100,6 @@
           </div>
         </div>
       </aside>
-    </div>
-
-    <div class="module">
-      <div class="module-head">
-        <div class="module-title">
-          <h2>专利交底书初稿</h2>
-          <span class="stamp">结构化文档</span>
-        </div>
-        <p class="module-desc">将零散实验记录整理为交底书六节草稿，缺失参数自动标注「待研发补充」</p>
-      </div>
-      <div class="module-body">
-        <label for="patInput">实验记录</label>
-        <textarea id="patInput" style="min-height:96px">目标：降低 6061 挤压型材淬火后变形量。试验 1：淬火水温 20℃、转移 12s，变形 0.35mm。试验 2：水温 30℃、转移 12s，变形 0.22mm。试验 3：水温 30℃、转移 8s，变形 0.15mm。试验 4：水温 35℃、转移 8s，变形 0.28mm 且硬度下降 6HB。结论：水温 30℃ 配合 8s 内转移，变形最小且硬度合格。</textarea>
-        <div class="action-row">
-          <button type="button" class="btn" id="patRun">生成交底书初稿</button>
-          <button type="button" class="btn stop" id="patStop" style="display:none">停止</button>
-        </div>
-        <div class="report" id="patOut" style="margin-top:12px">点击「生成交底书初稿」后输出</div>
-      </div>
     </div>
   </section>
 
@@ -344,6 +325,6 @@
   </section>
 </main>
 
-<script type="module" src="assets/app.js?v=20261227-copy"></script>
+<script type="module" src="assets/app.js?v=20261227-clean"></script>
 </body>
 </html>

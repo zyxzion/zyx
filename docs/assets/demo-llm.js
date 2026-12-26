@@ -234,25 +234,6 @@ function buildCopyReply(user) {
   ].join('\n');
 }
 
-function buildPatentReply(user) {
-  const rec = user.replace(/^实验记录：\s*/, '').trim();
-  return [
-    '## 一、技术领域',
-    '- 本发明涉及铝合金挤压型材热处理工艺控制领域。',
-    '## 二、技术问题',
-    '- 现有方案在淬火降温阶段易产生较大残余变形或硬度波动，难以同时兼顾尺寸精度与力学性能。',
-    '## 三、技术方案',
-    `- 基于实验记录（${firstSentences(rec, 60)}），通过协同控制淬火水温与转移时间实现变形抑制。`,
-    '- 关键参数上限与下限窗口边界：待研发补充（如水温公差、壁厚范围）。',
-    '## 四、有益效果',
-    '- 较对照试验显著降低淬火后变形量，同时保持目标硬度合格（具体数据见原始记录）。',
-    '## 五、实施例',
-    '- 实施例 1–4 按实验记录中的不同水温与转移时间组合一一对应对比验证。',
-    '## 六、可替代方案与规避设计建议',
-    '- 可补充喷雾淬火或分段控温方案作为替代；核心工艺窗口建议评估采用专利与技术秘密组合保护。',
-  ].join('\n');
-}
-
 export function buildDemoReply({ messages = [], jsonMode = false } = {}) {
   const { system, user } = getSystemAndUser(messages);
   if (system.includes('traceability') && jsonMode) return buildJudgeReply(user);
@@ -262,7 +243,6 @@ export function buildDemoReply({ messages = [], jsonMode = false } = {}) {
   if (system.includes('质检报告')) return buildQcReply(user);
   if (system.includes('预测性维护（PHM）')) return buildPhmReply();
   if (system.includes('官网产品页')) return buildCopyReply(user);
-  if (system.includes('专利交底书')) return buildPatentReply(user);
   return '当前为静态演示模式，暂未接入实时大模型代理（/api/chat）。如需体验完整流式问答，请在本地运行 node dev-server.js 或部署至 EdgeOne Pages。';
 }
 
