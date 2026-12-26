@@ -1,6 +1,6 @@
-import { esc, renderMD, streamTo, parseJSONLoose } from './markdown.js?v=20261226-ui2';
-import { CHUNK_CONFIG, buildParentChildChunks, aggregateParentHits } from './chunker.js?v=20261226-ui2';
-import { isStaticDemoHost, streamDemoLLM } from './demo-llm.js?v=20261226-ui2';
+import { esc, renderMD, streamTo, parseJSONLoose } from './markdown.js?v=20261227-ref1';
+import { CHUNK_CONFIG, buildParentChildChunks, aggregateParentHits } from './chunker.js?v=20261227-ref1';
+import { isStaticDemoHost, streamDemoLLM } from './demo-llm.js?v=20261227-ref1';
 import {
   DIAG_WELCOME,
   DIAG_SYSTEM,
@@ -15,7 +15,7 @@ import {
   AB_V1,
   AB_V2,
   AB_JUDGE
-} from './prompts.js?v=20261226-ui2';
+} from './prompts.js?v=20261227-ref1';
 
 const DATA_VERSION = 'v5';
 const STATIC_DEMO = isStaticDemoHost(window.location.hostname);
@@ -145,12 +145,30 @@ document.querySelectorAll('[data-jump-tab]').forEach(btn => {
   btn.onclick = () => switchTab(btn.dataset.jumpTab);
 });
 
-function setTraceState(stage, state) {
-  const el = document.querySelector(`#ragTrace .trace-step[data-stage="${stage}"]`);
-  if (!el) return;
-  el.classList.remove('active', 'done', 'warn');
-  if (state) el.classList.add(state);
+function updateRailDetents(hitCount, refused) {
+  document.querySelectorAll('#ragRail .detent-key').forEach(btn => {
+    const key = btn.dataset.key;
+    if (key === 'gate') {
+      btn.classList.toggle('is-filled', Boolean(refused));
+    } else {
+      const n = Number(key);
+      btn.classList.toggle('is-filled', !refused && n >= 1 && n <= hitCount);
+    }
+  });
 }
+
+document.querySelectorAll('#ragRail .detent-key').forEach(btn => {
+  btn.onclick = () => {
+    const key = btn.dataset.key;
+    const target = key === 'gate'
+      ? document.querySelector('#ragCites .ref-block.is-refused')
+      : document.querySelector(`#ragCites .ref-block[data-cite-idx="${key}"]`);
+    if (!target) return;
+    document.querySelectorAll('#ragCites .ref-block.is-active').forEach(el => el.classList.remove('is-active'));
+    target.classList.add('is-active');
+    target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
+});
 
 /* ============ 对话渲染 ============ */
 function pushMsg(box, role, text) {
@@ -316,19 +334,19 @@ function drawChart(svgId, data, threshold, unit) {
   const min = Math.min(...data) * 0.9;
   const X = i => padL + i * (W - padL - padR) / (data.length - 1);
   const Y = v => padT + (H - padT - padB) * (1 - (v - min) / (max - min));
-  let s = `<line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="#d5dce4"/>`;
-  s += `<line x1="${padL}" y1="${Y(threshold)}" x2="${W - padR}" y2="${Y(threshold)}" stroke="#c83e2b" stroke-dasharray="5 4"/>`;
-  s += `<text x="2" y="${Y(threshold) + 4}" font-size="10" fill="#c83e2b">${threshold}</text>`;
-  s += `<polyline points="${data.map((v, i) => `${X(i)},${Y(v)}`).join(' ')}" fill="none" stroke="#0b6e8a" stroke-width="2"/>`;
+  let s = `<line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="#cfc7b7"/>`;
+  s += `<line x1="${padL}" y1="${Y(threshold)}" x2="${W - padR}" y2="${Y(threshold)}" stroke="#a62f1a" stroke-dasharray="5 4"/>`;
+  s += `<text x="2" y="${Y(threshold) + 4}" font-size="10" fill="#a62f1a">${threshold}</text>`;
+  s += `<polyline points="${data.map((v, i) => `${X(i)},${Y(v)}`).join(' ')}" fill="none" stroke="#1b1e23" stroke-width="2"/>`;
   data.forEach((v, i) => {
-    if (v >= threshold) s += `<circle cx="${X(i)}" cy="${Y(v)}" r="3.5" fill="#c83e2b"/>`;
+    if (v >= threshold) s += `<circle cx="${X(i)}" cy="${Y(v)}" r="3.5" fill="#a62f1a"/>`;
   });
-  s += `<text x="2" y="${padT + 8}" font-size="10" fill="#5a6a7e">${max.toFixed(1)}</text>`;
-  s += `<text x="2" y="${H - padB}" font-size="10" fill="#5a6a7e">${min.toFixed(1)}</text>`;
-  s += `<text x="${W - padR - 30}" y="${H - 6}" font-size="10" fill="#5a6a7e">${unit}</text>`;
-  s += `<text x="${padL - 4}" y="${H - 6}" font-size="10" fill="#5a6a7e">0h</text>`;
-  s += `<text x="${W / 2 - 12}" y="${H - 6}" font-size="10" fill="#5a6a7e">24h</text>`;
-  s += `<text x="${W - padR - 16}" y="${H - 6}" font-size="10" fill="#5a6a7e">48h</text>`;
+  s += `<text x="2" y="${padT + 8}" font-size="10" fill="#5e5a51">${max.toFixed(1)}</text>`;
+  s += `<text x="2" y="${H - padB}" font-size="10" fill="#5e5a51">${min.toFixed(1)}</text>`;
+  s += `<text x="${W - padR - 30}" y="${H - 6}" font-size="10" fill="#5e5a51">${unit}</text>`;
+  s += `<text x="${padL - 4}" y="${H - 6}" font-size="10" fill="#5e5a51">0h</text>`;
+  s += `<text x="${W / 2 - 12}" y="${H - 6}" font-size="10" fill="#5e5a51">24h</text>`;
+  s += `<text x="${W - padR - 16}" y="${H - 6}" font-size="10" fill="#5e5a51">48h</text>`;
   svg.innerHTML = s;
 }
 
@@ -634,29 +652,27 @@ document.getElementById('ragSend').onclick = async () => {
   if (!q) return;
   input.value = '';
   pushMsg(ragMsgs, 'user', q);
-  setTraceState('retrieve', 'active');
-  setTraceState('backfill', '');
+  updateRailDetents(0, false);
   const hits = await retrieveMulti(q, 3);
   const citeBox = document.getElementById('ragCites');
   citeBox.innerHTML = '';
   if (!hits.length) {
-    setTraceState('retrieve', 'warn');
-    setTraceState('backfill', 'warn');
-    citeBox.innerHTML = `<div class="kbchunk refused">未检索到相关子块（低于相似度阈值 ${VEC_MIN_SCORE}、被分类过滤或超出知识库范围），已触发拒答保护。</div>`;
+    updateRailDetents(0, true);
+    citeBox.innerHTML = `<div class="ref-block is-refused">未检索到相关子块（低于相似度阈值 ${VEC_MIN_SCORE}、被分类过滤或超出知识库范围），已触发 0.45 拒答闸门。</div>`;
   } else {
-    setTraceState('retrieve', 'done');
-    setTraceState('backfill', 'active');
+    updateRailDetents(hits.length, false);
     hits.forEach((h, i) => {
       const parent = KB[h.parentIdx];
       const child = KB_CHUNKS[h.childIdx];
       const d = document.createElement('div');
-      d.className = 'kbchunk';
-      const scoreText = h.mode === 'vector' ? `cos ${h.score.toFixed(4)}` : `kw ${h.score}`;
-      const snippet = child.text.length > 110 ? child.text.slice(0, 110) + '…' : child.text;
+      d.className = 'ref-block';
+      d.dataset.citeIdx = String(i + 1);
+      const scoreText = h.mode === 'vector' ? `cosine ${h.score.toFixed(4)}` : `keyword ${h.score}`;
+      const snippet = child.text.length > 120 ? child.text.slice(0, 120) + '…' : child.text;
       d.innerHTML =
-        `<div class="kbchunk-head"><b>[${i + 1}] ${esc(parent.title)}</b><span class="kbchunk-badge">子块 ${child.chunkIdx + 1}/${child.chunkTotal}</span></div>` +
+        `<div class="ref-block-head"><b><span class="ref-key">[${i + 1}]</span>${esc(parent.title)}</b><span class="ref-sub">子块 ${child.chunkIdx + 1}/${child.chunkTotal}</span></div>` +
         `<div>${esc(snippet)}</div>` +
-        `<div class="kbchunk-foot"><span>${scoreText}</span><span>已回填父文档</span></div>`;
+        `<div class="ref-block-foot"><span>${scoreText}</span><span>已回填父文档</span></div>`;
       citeBox.appendChild(d);
     });
   }
@@ -679,7 +695,6 @@ document.getElementById('ragSend').onclick = async () => {
     ];
     await streamLLM({ messages, signal: ragController.signal, onDelta: t => stream.push(t) });
     stream.flush();
-    if (hits.length) setTraceState('backfill', 'done');
   } catch (err) {
     if (err?.name === 'AbortError') {
       stream.push('\n\n[已停止生成]');
