@@ -1,6 +1,6 @@
-import { esc, renderMD, streamTo, parseJSONLoose } from './markdown.js?v=20261227-kb30';
-import { CHUNK_CONFIG, buildParentChildChunks, aggregateParentHits } from './chunker.js?v=20261227-kb30';
-import { isStaticDemoHost, streamDemoLLM } from './demo-llm.js?v=20261227-kb30';
+import { esc, renderMD, streamTo, parseJSONLoose } from './markdown.js?v=20261227-copy';
+import { CHUNK_CONFIG, buildParentChildChunks, aggregateParentHits } from './chunker.js?v=20261227-copy';
+import { isStaticDemoHost, streamDemoLLM } from './demo-llm.js?v=20261227-copy';
 import {
   DIAG_WELCOME,
   DIAG_SYSTEM,
@@ -15,7 +15,7 @@ import {
   AB_V1,
   AB_V2,
   AB_JUDGE
-} from './prompts.js?v=20261227-kb30';
+} from './prompts.js?v=20261227-copy';
 
 const DATA_VERSION = 'v6';
 const STATIC_DEMO = isStaticDemoHost(window.location.hostname);
@@ -23,17 +23,17 @@ const dataUrl = p => `${p}?v=${DATA_VERSION}`;
 const BUSY_BUTTONS = ['diagSend', 'qcGen', 'phmAI', 'mktRun', 'copyRun', 'ragSend', 'patRun', 'abRun'];
 
 const VIEW_META = {
-  rd: '研发与 RAG · 浏览器本地 BGE 父子切块向量检索 + 专利交底书初稿',
-  eval: '效果验证 · RAG 检索对比、PHM 离线评估与 Prompt A/B 实验',
-  prod: '生产制造 · 设备故障多轮诊断、质检报告与 48h 合成时序看板',
-  mkt: '市场营销 · 客户询盘结构化 JSON 分级与三渠道文案生成'
+  rd: '工艺知识库与专利交底书辅助',
+  eval: '检索召回率、预测性维护模型与提示词对比',
+  prod: '设备故障排查、质检报告与主轴状态趋势',
+  mkt: '客户询盘整理与多渠道产品文案'
 };
 
 if (STATIC_DEMO) {
   const dot = document.getElementById('runtimeDot');
   const txt = document.getElementById('runtimeText');
   if (dot) dot.classList.add('demo');
-  if (txt) txt.textContent = 'Pages 演示版（本地检索真实）';
+  if (txt) txt.textContent = '在线演示 · 检索本地实时运行';
 }
 
 let busyCount = 0;
@@ -531,18 +531,18 @@ function renderKbEmptyState() {
   const catalogItems = KB.map(d => {
     const tag = (d.tags && d.tags[0]) || '通用';
     const cnt = chunkCountByParent.get(d.id) || 1;
-    return `<div class="kb-cat-item"><span class="kb-cat-tag">${esc(tag)}</span><span class="kb-cat-title">${esc(d.title)}</span><span class="kb-cat-cnt">${cnt}块</span></div>`;
+    return `<div class="kb-cat-item"><span class="kb-cat-tag">${esc(tag)}</span><span class="kb-cat-title">${esc(d.title)}</span><span class="kb-cat-cnt">${cnt}段</span></div>`;
   }).join('');
   citeBox.innerHTML =
     `<div class="ref-block is-empty">` +
-    `<div class="empty-title">当前已索引知识库（${KB.length} 篇父文档 / ${KB_CHUNKS.length} 个子块）</div>` +
+    `<div class="empty-title">知识库收录范围（共 ${KB.length} 篇规范）</div>` +
     `<div class="empty-list">` +
-    `<span><b>生产 ${prodDocs.length}</b> · 刀具、主轴、液压、质检、点检、切削液、夹具、报警、SPC、MES…</span>` +
-    `<span><b>研发 ${rdDocs.length}</b> · 热处理、挤压、专利、CAM、选型、CMM、氧化、NPI、DFM</span>` +
-    `<span><b>营销 ${mktDocs.length}</b> · 客诉、询盘、打样、ECN、包装、SAT 交付、报价成本</span>` +
+    `<span><b>生产 ${prodDocs.length} 篇</b> · 刀具换刀、主轴振纹、液压、点检、夹具、排屑与安全规范</span>` +
+    `<span><b>研发 ${rdDocs.length} 篇</b> · 热处理、挤压、选型、三坐标检测、阳极氧化与试产规范</span>` +
+    `<span><b>营销与交付 ${mktDocs.length} 篇</b> · 客诉处理、询盘报价、打样、变更、包装与现场验收</span>` +
     `</div>` +
-    `<details class="kb-catalog"><summary>展开查看全部 ${KB.length} 篇知识库目录</summary><div class="kb-cat-list">${catalogItems}</div></details>` +
-    `<div class="empty-tip">点击左侧「一键试问」，中缝编号标尺会同步点亮对应引用与 0.45 拒答闸门。</div>` +
+    `<details class="kb-catalog"><summary>展开查看全部 ${KB.length} 篇目录</summary><div class="kb-cat-list">${catalogItems}</div></details>` +
+    `<div class="empty-tip">提问后将在此展示命中的条款片段、相似度及原文参考。</div>` +
     `</div>`;
 }
 
@@ -553,14 +553,14 @@ fetch(dataUrl('data/kb.json'))
     KB_CHUNKS = buildParentChildChunks(KB).children;
     kbLoaded = true;
     const specIdx = document.getElementById('specIndex');
-    if (specIdx) specIdx.innerHTML = `INDEX <b>${KB.length} 父 / ${KB_CHUNKS.length} 子</b>`;
+    if (specIdx) specIdx.innerHTML = `知识库 <b>${KB.length} 篇 / ${KB_CHUNKS.length} 块</b>（父子切块）`;
     document.querySelectorAll('#kbFilter button').forEach(btn => {
       const tag = btn.dataset.tag;
       const n = tag === 'all' ? KB.length : KB.filter(d => (d.tags || []).includes(tag)).length;
       btn.textContent = tag === 'all' ? `全部 (${n})` : `${tag} (${n})`;
     });
     renderKbEmptyState();
-    pushMsg(ragMsgs, 'assistant', `知识库已加载：${KB.length} 篇父文档 / ${KB_CHUNKS.length} 个子块（父子切块，覆盖生产/研发/质量/MES/交付/营销规范）。提问先用子块精准检索，再回填完整父文档生成回答并标注引用。`);
+    pushMsg(ragMsgs, 'assistant', `你好，这里收录了 ${KB.length} 篇制造车间生产、工艺研发与客户交付规范。直接输入现场遇到的问题，我会找出对应条款并标注出处。`);
     if (wantEmbedder) ensureEmbedder();
   })
   .catch(() => {
@@ -617,20 +617,20 @@ function ensureEmbedder() {
 async function initEmbedder() {
   const status = document.getElementById('embedStatus');
   embedderState = 'loading';
-  if (status) status.textContent = '正在加载向量运行库…';
+  if (status) status.textContent = '正在加载本地检索组件…';
   try {
     const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js');
     env.allowLocalModels = true;
     env.allowRemoteModels = false;
     env.localModelPath = new URL('models/', window.location.href).pathname;
-    if (status) status.textContent = '正在加载本地语义向量模型…';
+    if (status) status.textContent = '正在加载本地语义模型…';
     embedder = await pipeline('feature-extraction', 'bge-small-zh-v1.5', { dtype: 'q8' });
     const fp = kbFingerprint();
     let docVecs = readCachedVectors(fp);
     if (!docVecs) {
       docVecs = [];
       for (let i = 0; i < KB_CHUNKS.length; i++) {
-        if (status) status.textContent = `正在向量化子块 ${i + 1}/${KB_CHUNKS.length}…`;
+        if (status) status.textContent = `正在建立索引 ${i + 1}/${KB_CHUNKS.length}…`;
         const t = await embedder(KB_CHUNKS[i].embedText, { pooling: 'cls', normalize: true });
         docVecs.push(Array.from(t.data, x => Math.round(x * 1e5) / 1e5));
       }
@@ -638,10 +638,10 @@ async function initEmbedder() {
     }
     docVectors = docVecs;
     embedderState = 'ready';
-    if (status) status.textContent = `向量检索就绪 · ${KB.length} 篇父文档 / ${KB_CHUNKS.length} 个子块（父子切块）`;
+    if (status) status.textContent = '本地向量检索已就绪';
   } catch (err) {
     embedderState = 'failed';
-    if (status) status.textContent = '向量模型加载失败，已回退关键词检索';
+    if (status) status.textContent = '模型加载失败，已切换关键词检索';
     console.error('embedder init failed:', err);
   }
 }
@@ -694,7 +694,7 @@ document.getElementById('ragSend').onclick = async () => {
   citeBox.innerHTML = '';
   if (!hits.length) {
     updateRailDetents(0, true);
-    citeBox.innerHTML = `<div class="ref-block is-refused">未检索到相关子块（低于相似度阈值 ${VEC_MIN_SCORE}、被分类过滤或超出知识库范围），已触发 0.45 拒答闸门。</div>`;
+    citeBox.innerHTML = `<div class="ref-block is-refused">未找到足够相关的规范条款（最高相似度低于 ${VEC_MIN_SCORE}），已自动拒答以防误导现场操作。</div>`;
   } else {
     updateRailDetents(hits.length, false);
     hits.forEach((h, i) => {
@@ -703,12 +703,12 @@ document.getElementById('ragSend').onclick = async () => {
       const d = document.createElement('div');
       d.className = 'ref-block';
       d.dataset.citeIdx = String(i + 1);
-      const scoreText = h.mode === 'vector' ? `cosine ${h.score.toFixed(4)}` : `keyword ${h.score}`;
+      const scoreText = h.mode === 'vector' ? `相似度 ${h.score.toFixed(4)}` : `关键词匹配 ${h.score}`;
       const snippet = child.text.length > 120 ? child.text.slice(0, 120) + '…' : child.text;
       d.innerHTML =
-        `<div class="ref-block-head"><b><span class="ref-key">[${i + 1}]</span>${esc(parent.title)}</b><span class="ref-sub">子块 ${child.chunkIdx + 1}/${child.chunkTotal}</span></div>` +
+        `<div class="ref-block-head"><b><span class="ref-key">[${i + 1}]</span>${esc(parent.title)}</b><span class="ref-sub">第 ${child.chunkIdx + 1}/${child.chunkTotal} 段</span></div>` +
         `<div>${esc(snippet)}</div>` +
-        `<div class="ref-block-foot"><span>${scoreText}</span><span>已回填父文档</span></div>`;
+        `<div class="ref-block-foot"><span>${scoreText}</span><span>已带入整篇规范</span></div>`;
       citeBox.appendChild(d);
     });
   }
@@ -868,7 +868,7 @@ fetch(dataUrl('data/rag_eval.json'))
   .then(r => r.json())
   .then(e => {
     const specHit1 = document.getElementById('specHit1');
-    if (specHit1 && e.vector) specHit1.innerHTML = `HIT@1 <b>${e.vector.hit_at_1.toFixed(3)}</b>`;
+    if (specHit1 && e.vector) specHit1.innerHTML = `召回 Hit@1 <b>${e.vector.hit_at_1.toFixed(3)}</b>`;
     const evalLimit = document.getElementById('evalLimitText');
     if (evalLimit && e.knowledge_base && e.vector && e.baseline) {
       const missCount = (e.vector.misses || []).length;

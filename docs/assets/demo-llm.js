@@ -59,7 +59,7 @@ function buildRagReply(system, user) {
     lines.push(`- **${docs[1].title}**：${firstSentences(docs[1].text, 90)} [${docs[1].idx}]`);
   }
   if (isFullRag) {
-    lines.push('\n> 静态演示模式：上方父子切块向量检索为真实浏览器端 BGE 推理，回答基于命中父文档本地生成；接入 /api/chat 服务端代理后可启用实时大模型流式生成。');
+    lines.push('\n> 演示提示：检索结果为浏览器本地真实计算，当前页面未接云端接口，回答由命中规范整理生成。');
   }
   return lines.join('\n');
 }

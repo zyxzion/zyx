@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>轻量化 LLM 与本地 RAG 助手 · 工艺手册工作台</title>
-<link rel="stylesheet" href="assets/style.css?v=20261227-kb30">
+<link rel="stylesheet" href="assets/style.css?v=20261227-copy">
 </head>
 <body>
 
 <header class="site-head">
   <div class="head-title-wrap">
     <h1>轻量化 LLM 与本地 RAG 助手</h1>
-    <span class="head-sub" id="viewSub">研发与 RAG · 浏览器本地父子切块检索</span>
+    <span class="head-sub" id="viewSub">工艺知识库与制造场景辅助工具</span>
   </div>
   <nav class="site-nav" role="tablist" aria-label="功能模块">
     <button type="button" role="tab" id="tab-btn-rd" class="active" aria-selected="true" data-tab="rd">研发与 RAG</button>
@@ -24,18 +24,17 @@
 
 <div class="spec-strip" aria-label="模型与索引参数">
   <div class="spec-items">
-    <span>MODEL <b>bge-small-zh q8</b></span>
-    <span>CHUNKING <b>父子 120字+1句</b></span>
-    <span id="specIndex">INDEX <b>30 父 / 81 子</b></span>
-    <span id="specHit1">HIT@1 <b>0.950</b></span>
-    <span class="spec-gate">GATE <b>≥ 0.45 拒答</b></span>
+    <span>向量模型 <b>bge-small-zh</b></span>
+    <span id="specIndex">知识库 <b>30 篇 / 81 块</b>（父子切块）</span>
+    <span id="specHit1">召回 Hit@1 <b>0.950</b></span>
+    <span class="spec-gate">拒答线 <b>≥ 0.45</b></span>
   </div>
   <div class="spec-actions">
     <span class="runtime-pill" id="runtimeMode">
       <span class="mode-dot" id="runtimeDot" aria-hidden="true"></span>
-      <span id="runtimeText">代理接口 /api/chat</span>
+      <span id="runtimeText">服务端接口已连接</span>
     </span>
-    <button type="button" class="spec-jump" data-jump-tab="eval">查看离线评测 →</button>
+    <button type="button" class="spec-jump" data-jump-tab="eval">查看评测数据 →</button>
   </div>
 </div>
 
@@ -45,59 +44,59 @@
     <div class="ref-sheet">
       <div class="sheet-col left">
         <div class="col-head">
-          <h2>工艺知识问答（本地父子切块）</h2>
-          <span class="col-meta">子块召回 · 父块回填</span>
+          <h2>工艺知识问答</h2>
+          <span class="col-meta">先检索规范，再结合原文作答</span>
         </div>
 
         <div class="toolbar-row">
           <div class="chips" id="kbFilter" role="group" aria-label="知识库分类筛选">
             <button type="button" class="on" data-tag="all">全部 (30)</button>
             <button type="button" data-tag="生产">生产 (14)</button>
-            <button type="button" data-tag="营销">营销 (7)</button>
             <button type="button" data-tag="研发">研发 (9)</button>
+            <button type="button" data-tag="营销">营销 (7)</button>
           </div>
-          <div class="embed-status" id="embedStatus">向量模型初始化中…</div>
+          <div class="embed-status" id="embedStatus">正在准备本地检索模型…</div>
         </div>
 
         <div class="msgs" id="ragMsgs"></div>
 
         <div class="quick-queries" aria-label="示例提问">
-          <span class="quick-label">一键试问：</span>
-          <button type="button" class="quick-btn" data-fill-rag="加工表面有振纹是什么原因">振刀振纹</button>
-          <button type="button" class="quick-btn" data-fill-rag="6061 固溶时效参数是多少">6061 热处理</button>
-          <button type="button" class="quick-btn" data-fill-rag="模具用久了什么时候该拆下来修">模具下机时机</button>
-          <button type="button" class="quick-btn ood" data-fill-rag="今天长沙天气怎么样">域外拒答测试</button>
+          <span class="quick-label">试试这样问：</span>
+          <button type="button" class="quick-btn" data-fill-rag="加工表面有振纹是什么原因">表面振纹怎么查</button>
+          <button type="button" class="quick-btn" data-fill-rag="6061 固溶时效参数是多少">6061 热处理参数</button>
+          <button type="button" class="quick-btn" data-fill-rag="模具用久了什么时候该拆下来修">模具何时下机修</button>
+          <button type="button" class="quick-btn ood" data-fill-rag="今天长沙天气怎么样">无关问题（测试拒答）</button>
         </div>
 
         <div class="chatbar">
-          <input id="ragInput" placeholder="输入工艺/设备/质量问题，例如：客户现场出了安全问题多久必须响应？" aria-label="RAG 提问输入框">
-          <button type="button" class="btn" id="ragSend">检索并提问</button>
+          <input id="ragInput" placeholder="输入工艺、设备或质量问题，例如：加工表面出现振纹怎么排查？" aria-label="RAG 提问输入框">
+          <button type="button" class="btn" id="ragSend">提问</button>
           <button type="button" class="btn stop" id="ragStop" style="display:none">停止</button>
         </div>
       </div>
 
-      <div class="centre-rail" id="ragRail" aria-label="引用编号标尺">
-        <span class="rail-caption">REF</span>
+      <div class="centre-rail" id="ragRail" aria-label="引用编号">
+        <span class="rail-caption">引用</span>
         <button type="button" class="detent-key" data-key="1" title="查看引用 [1]">01</button>
         <button type="button" class="detent-key" data-key="2" title="查看引用 [2]">02</button>
         <button type="button" class="detent-key" data-key="3" title="查看引用 [3]">03</button>
-        <button type="button" class="detent-key is-gate" data-key="gate" title="低于 0.45 拒答阈值">0.45</button>
+        <button type="button" class="detent-key is-gate" data-key="gate" title="相似度低于 0.45 时自动拒答">拒答</button>
       </div>
 
-      <aside class="sheet-col right" aria-label="命中子块与完整父文档对照">
+      <aside class="sheet-col right" aria-label="参考来源">
         <div class="col-head">
-          <h2>命中子块与完整父文档对照</h2>
-          <span class="col-meta">Top-3 · cosine ≥ 0.45</span>
+          <h2>参考来源</h2>
+          <span class="col-meta">最多展示 3 条 · 相似度 ≥ 0.45</span>
         </div>
         <div id="ragCites">
           <div class="ref-block is-empty">
-            <div class="empty-title">当前已索引知识库（30 篇父文档 / 81 个子块）</div>
+            <div class="empty-title">知识库收录范围（共 30 篇规范）</div>
             <div class="empty-list">
-              <span><b>生产 14</b> · 刀具、主轴、液压、质检、点检、切削液、夹具、报警、SPC、MES…</span>
-              <span><b>研发 9</b> · 热处理、挤压、专利、CAM、选型、CMM、氧化、NPI、DFM</span>
-              <span><b>营销 7</b> · 客诉、询盘、打样、ECN、包装、SAT 交付、报价成本</span>
+              <span><b>生产 14 篇</b> · 刀具换刀、主轴振纹、液压、点检、夹具、排屑与安全规范</span>
+              <span><b>研发 9 篇</b> · 热处理、挤压、选型、三坐标检测、阳极氧化与试产规范</span>
+              <span><b>营销与交付 7 篇</b> · 客诉处理、询盘报价、打样、变更、包装与现场验收</span>
             </div>
-            <div class="empty-tip">点击左侧「一键试问」，中缝编号标尺会同步点亮对应引用与 0.45 拒答闸门。</div>
+            <div class="empty-tip">提问后将在此展示命中的条款片段、相似度及原文参考。</div>
           </div>
         </div>
       </aside>
@@ -165,9 +164,9 @@
       </div>
       <div class="module-body">
         <div class="steps">
-          <div><b>01</b>固定 3 道题与父文档上下文，控制输入变量</div>
-          <div><b>02</b>V1 与 V2 分别生成回答并交评审提示词打分</div>
-          <div><b>03</b>汇总可溯源 / 有据可依 / 清晰度均分对比</div>
+          <div><b>01</b>固定 3 道题与同一组检索原文</div>
+          <div><b>02</b>V1 与 V2 分别作答并交评审打分</div>
+          <div><b>03</b>汇总可溯源 / 有据可依 / 清晰度均分</div>
         </div>
         <div class="action-row" style="margin-top:0">
           <button type="button" class="btn" id="abRun">运行 A/B 实验（共 12 次调用）</button>
@@ -182,7 +181,7 @@
       <div class="module-head">
         <div class="module-title">
           <h2>数据说明与局限</h2>
-          <span class="stamp rubric">边界声明</span>
+          <span class="stamp rubric">边界说明</span>
         </div>
       </div>
       <div class="module-body">
@@ -269,7 +268,7 @@
       <div class="module-head">
         <div class="module-title">
           <h2>预测性维护看板</h2>
-          <span class="stamp rubric">合成时序演练</span>
+          <span class="stamp rubric">模拟时序</span>
         </div>
         <p class="module-desc">48 小时模拟主轴振动与温度曲线，支持超阈值告警、线性外推停机时间与维护建议</p>
       </div>
@@ -302,7 +301,7 @@
       <div class="module-head">
         <div class="module-title">
           <h2>客户询盘分级</h2>
-          <span class="stamp">JSON 输出</span>
+          <span class="stamp">结构化解析</span>
         </div>
         <p class="module-desc">将邮件或聊天原文解析为结构化字段（等级、产品、交期、信息缺口、跟进动作与回复建议）</p>
       </div>
@@ -330,7 +329,7 @@
           <h2>多渠道文案生成</h2>
           <span class="stamp">文案生成</span>
         </div>
-        <p class="module-desc">基于同一组产品卖点，按官网、朋友圈、客户邮件三种语境分别生成文案</p>
+        <p class="module-desc">按产品卖点生成官网、朋友圈与客户邮件三版文案</p>
       </div>
       <div class="module-body">
         <label for="copyInput">产品与卖点</label>
@@ -345,6 +344,6 @@
   </section>
 </main>
 
-<script type="module" src="assets/app.js?v=20261227-kb30"></script>
+<script type="module" src="assets/app.js?v=20261227-copy"></script>
 </body>
 </html>
