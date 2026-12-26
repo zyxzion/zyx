@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "node dev-server.js",
     "test:render": "node verify/render-test.js",
-    "test:api": "node verify/api-check.js"
+    "test:api": "node verify/api-check.js",
+    "test:chunker": "node verify/chunker-test.js"
   }
 }

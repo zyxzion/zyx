@@ -141,8 +141,8 @@
 
   <section class="tabs" id="tab-rd">
     <div class="card">
-      <h2>① 工艺知识问答（RAG） <span class="tag">本地向量检索</span></h2>
-      <div class="desc">内置 11 篇设备、工艺、质量与研发规范，先在浏览器本地检索再生成回答并标注引用编号。</div>
+      <h2>① 工艺知识问答（RAG） <span class="tag">本地向量 · 父子切块</span></h2>
+      <div class="desc">内置 11 篇设备、工艺、质量与研发规范，采用父子切块（子块按句重叠召回 + 父文档完整回填），在浏览器本地检索后生成回答并标注引用编号。</div>
       <div class="grid">
         <div>
           <div class="chips" id="kbFilter">
@@ -162,7 +162,7 @@
         <div>
           <div class="card" style="margin:0">
             <h2 style="font-size:13.5px">命中片段</h2>
-            <div class="desc" style="margin-bottom:6px">查看召回结果与相似度得分</div>
+            <div class="desc" style="margin-bottom:6px">查看命中子块与相似度得分（生成回答时自动回填完整父文档）</div>
             <div id="embedStatus" class="hint" style="margin-bottom:8px">向量模型按需加载（切入本页时自动初始化）</div>
             <div id="ragCites">提问后显示</div>
           </div>

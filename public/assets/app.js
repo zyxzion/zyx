@@ -1,4 +1,5 @@
 import { esc, renderMD, streamTo, parseJSONLoose } from './markdown.js';
+import { CHUNK_CONFIG, buildParentChildChunks, aggregateParentHits } from './chunker.js';
 import {
   DIAG_WELCOME,
   DIAG_SYSTEM,
@@ -15,7 +16,7 @@ import {
   AB_JUDGE
 } from './prompts.js';
 
-const DATA_VERSION = 'v4';
+const DATA_VERSION = 'v5';
 const dataUrl = p => `${p}?v=${DATA_VERSION}`;
 const BUSY_BUTTONS = ['diagSend', 'qcGen', 'phmAI', 'mktRun', 'copyRun', 'ragSend', 'patRun', 'abRun'];
 
@@ -453,6 +454,7 @@ document.getElementById('copyStop').onclick = () => copyController && copyContro
 
 /* ============ 研发①：RAG ============ */
 let KB = [];
+let KB_CHUNKS = [];
 let kbFilterTag = 'all';
 let kbLoaded = false;
 const ragMsgs = document.getElementById('ragMsgs');
@@ -461,8 +463,9 @@ fetch(dataUrl('data/kb.json'))
   .then(r => r.json())
   .then(j => {
     KB = j.docs || [];
+    KB_CHUNKS = buildParentChildChunks(KB).children;
     kbLoaded = true;
-    pushMsg(ragMsgs, 'assistant', `知识库已加载：${KB.length} 篇（设备/工艺/质量/营销/研发规范）。提问会先检索再生成并标注引用编号。`);
+    pushMsg(ragMsgs, 'assistant', `知识库已加载：${KB.length} 篇父文档 / ${KB_CHUNKS.length} 个子块（父子切块，覆盖设备/工艺/质量/营销/研发规范）。提问先用子块精准检索，再回填完整父文档生成回答并标注引用。`);
     if (wantEmbedder) ensureEmbedder();
   })
   .catch(() => {
@@ -478,7 +481,7 @@ document.querySelectorAll('#kbFilter button').forEach(b => {
 
 const QUERY_PREFIX = '为这个句子生成表示以用于检索相关文章：';
 const VEC_MIN_SCORE = 0.45; // shortcut: 基于 BGE 经验分界，扩充域外拒答集后可做 ROC 精调
-const VEC_CACHE_KEY = 'kb_vecs_v1';
+const VEC_CACHE_KEY = 'kb_child_vecs_v2';
 let embedder = null;
 let docVectors = null;
 let embedderState = 'idle';
@@ -491,7 +494,7 @@ function cosine(a, b) {
 }
 
 function kbFingerprint() {
-  return DATA_VERSION + '|' + KB.map(d => `${d.id}:${d.text.length}`).join(',');
+  return DATA_VERSION + '|pc:' + CHUNK_CONFIG.maxChars + ':' + CHUNK_CONFIG.overlapSentences + ':' + KB_CHUNKS.length + '|' + KB.map(d => `${d.id}:${d.text.length}`).join(',');
 }
 
 function readCachedVectors(fp) {
@@ -499,7 +502,7 @@ function readCachedVectors(fp) {
     const raw = localStorage.getItem(VEC_CACHE_KEY);
     if (!raw) return null;
     const obj = JSON.parse(raw);
-    if (obj && obj.fp === fp && Array.isArray(obj.vecs) && obj.vecs.length === KB.length) return obj.vecs;
+    if (obj && obj.fp === fp && Array.isArray(obj.vecs) && obj.vecs.length === KB_CHUNKS.length) return obj.vecs;
   } catch { /* ignore storage errors */ }
   return null;
 }
@@ -530,17 +533,17 @@ async function initEmbedder() {
     const fp = kbFingerprint();
     let docVecs = readCachedVectors(fp);
     if (!docVecs) {
-      if (status) status.textContent = '正在向量化知识库…';
+      if (status) status.textContent = '正在向量化知识库子块…';
       docVecs = [];
-      for (const d of KB) {
-        const t = await embedder(`${d.title}。${d.text}`, { pooling: 'cls', normalize: true });
+      for (const c of KB_CHUNKS) {
+        const t = await embedder(c.embedText, { pooling: 'cls', normalize: true });
         docVecs.push(Array.from(t.data));
       }
       writeCachedVectors(fp, docVecs);
     }
     docVectors = docVecs;
     embedderState = 'ready';
-    if (status) status.textContent = `向量检索就绪 · ${KB.length} 篇已索引`;
+    if (status) status.textContent = `向量检索就绪 · ${KB.length} 篇父文档 / ${KB_CHUNKS.length} 个子块（父子切块）`;
   } catch (err) {
     embedderState = 'failed';
     if (status) status.textContent = '向量模型加载失败，已回退关键词检索';
@@ -555,14 +558,12 @@ async function retrieveMulti(query, topN) {
     try {
       const qt = await embedder(QUERY_PREFIX + query, { pooling: 'cls', normalize: true });
       const qv = Array.from(qt.data);
-      return docVectors.map((v, idx) => {
-        const doc = KB[idx];
-        const tagOk = kbFilterTag === 'all' || (doc.tags || []).includes(kbFilterTag);
-        return { idx, score: tagOk ? cosine(v, qv) : -1, mode: 'vector' };
-      })
-        .filter(x => x.score >= VEC_MIN_SCORE)
-        .sort((a, b) => b.score - a.score)
-        .slice(0, top);
+      const scored = docVectors.map((v, childIdx) => {
+        const chunk = KB_CHUNKS[childIdx];
+        const tagOk = kbFilterTag === 'all' || chunk.tags.includes(kbFilterTag);
+        return { parentIdx: chunk.parentIdx, childIdx, score: tagOk ? cosine(v, qv) : -1, mode: 'vector' };
+      }).filter(x => x.score >= VEC_MIN_SCORE);
+      return aggregateParentHits(scored, top);
     } catch (err) {
       console.error('vector retrieve failed, fallback to keyword:', err);
     }
@@ -572,18 +573,16 @@ async function retrieveMulti(query, topN) {
     const g = query.slice(i, i + 2);
     if (/^[\u4e00-\u9fa5]{2}$/.test(g)) tokens.push(g);
   }
-  return KB.map((doc, idx) => {
+  const scored = KB_CHUNKS.map((chunk, childIdx) => {
     let score = 0;
-    for (const t of tokens) score += (doc.text.split(t).length - 1) + (doc.title.includes(t) ? 2 : 0);
-    return { idx, score, mode: 'keyword' };
-  })
-    .filter(x => {
-      const doc = KB[x.idx];
-      const tagOk = kbFilterTag === 'all' || (doc.tags || []).includes(kbFilterTag);
-      return x.score > 0 && tagOk;
-    })
-    .sort((a, b) => b.score - a.score)
-    .slice(0, top);
+    for (const t of tokens) score += (chunk.text.split(t).length - 1) + (chunk.title.includes(t) ? 2 : 0);
+    return { parentIdx: chunk.parentIdx, childIdx, score, mode: 'keyword' };
+  }).filter(x => {
+    const chunk = KB_CHUNKS[x.childIdx];
+    const tagOk = kbFilterTag === 'all' || chunk.tags.includes(kbFilterTag);
+    return x.score > 0 && tagOk;
+  });
+  return aggregateParentHits(scored, top);
 }
 
 let ragController = null;
@@ -601,10 +600,13 @@ document.getElementById('ragSend').onclick = async () => {
     citeBox.innerHTML = `<div class="kbchunk">未检索到相关片段（可能低于相似度阈值 ${VEC_MIN_SCORE}、被标签过滤或超出知识库范围）</div>`;
   } else {
     hits.forEach((h, i) => {
+      const parent = KB[h.parentIdx];
+      const child = KB_CHUNKS[h.childIdx];
       const d = document.createElement('div');
       d.className = 'kbchunk';
       const scoreText = h.mode === 'vector' ? `余弦相似度 ${h.score.toFixed(4)}` : `关键词匹配分 ${h.score}`;
-      d.innerHTML = `<b>[${i + 1}] ${esc(KB[h.idx].title)}</b><br>${esc(KB[h.idx].text.slice(0, 110))}…（${scoreText}）`;
+      const snippet = child.text.length > 110 ? child.text.slice(0, 110) + '…' : child.text;
+      d.innerHTML = `<b>[${i + 1}] ${esc(parent.title)}</b> <span style="font-size:11px;color:var(--muted)">子块 ${child.chunkIdx + 1}/${child.chunkTotal}</span><br>${esc(snippet)}（${scoreText} · 已回填完整父文档）`;
       citeBox.appendChild(d);
     });
   }
@@ -619,7 +621,7 @@ document.getElementById('ragSend').onclick = async () => {
   setBusy(1);
   try {
     const ctx = hits.length
-      ? hits.map((h, i) => `【资料${i + 1}】${KB[h.idx].title}\n${KB[h.idx].text}`).join('\n\n')
+      ? hits.map((h, i) => `【资料${i + 1}】${KB[h.parentIdx].title}\n${KB[h.parentIdx].text}`).join('\n\n')
       : '（无命中资料）';
     const messages = [
       { role: 'system', content: RAG_SYSTEM },
@@ -757,7 +759,7 @@ fetch(dataUrl('data/rag_eval.json'))
   .then(r => r.json())
   .then(e => {
     document.getElementById('ragMeta').textContent =
-      `知识库 ${e.knowledge_base.docs} 篇（平均 ${e.knowledge_base.avg_chars} 字/篇），查询 ${e.queries} 条（含 6 条同义改写），向量模型 ${e.model || 'bge-small-zh-v1.5'}。`;
+      `知识库 ${e.knowledge_base.docs} 篇父文档${e.knowledge_base.child_chunks ? ` / ${e.knowledge_base.child_chunks} 个子块（父子切块）` : ''}（平均 ${e.knowledge_base.avg_chars} 字/篇），查询 ${e.queries} 条（含 6 条同义改写），向量模型 ${e.model || 'bge-small-zh-v1.5'}。`;
     const b = e.baseline;
     const v = e.vector;
     const row = (label, a, c) =>
@@ -794,7 +796,7 @@ document.getElementById('abRun').onclick = async () => {
     for (let i = 0; i < AB_QUESTIONS.length; i++) {
       const q = AB_QUESTIONS[i];
       const hits = await retrieveMulti(q, 3);
-      const ctx = hits.map((h, k) => `【资料${k + 1}】${KB[h.idx].title}\n${KB[h.idx].text}`).join('\n\n');
+      const ctx = hits.map((h, k) => `【资料${k + 1}】${KB[h.parentIdx].title}\n${KB[h.parentIdx].text}`).join('\n\n');
       const out = {};
       for (const ver of ['V1', 'V2']) {
         prog.textContent = `第 ${i + 1}/${AB_QUESTIONS.length} 题 · ${ver} 生成中…`;

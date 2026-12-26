@@ -17,6 +17,7 @@ RAG 检索效果评估：关键词基线 vs 向量检索（bge-small-zh-v1.5）
 """
 import json
 import os
+import re
 
 import numpy as np
 import onnxruntime as ort
@@ -25,11 +26,89 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KB_PATH = os.path.join(ROOT, "public", "data", "kb.json")
 MODEL_DIR = os.path.join(ROOT, "public", "models", "bge-small-zh-v1.5")
 
+# 父子切块参数（与前端 public/assets/chunker.js 保持一致）
+MAX_CHARS = 120
+OVERLAP_SENTS = 1
+CHAR_OVERLAP = 20
+
 # BGE 检索 query 指令前缀（与前端保持一致）
 QUERY_PREFIX = "为这个句子生成表示以用于检索相关文章："
 
 with open(KB_PATH, encoding="utf-8") as f:
     DOCS = json.load(f)["docs"]
+
+
+def split_sentences(text, max_chars=MAX_CHARS, char_overlap=CHAR_OVERLAP):
+    cleaned = str(text or "").strip()
+    if not cleaned:
+        return []
+    raw_parts = [p.strip() for p in re.split(r"(?<=[。！？；\n])", cleaned) if p.strip()]
+    step = max(1, max_chars - min(char_overlap, max_chars - 1))
+    out = []
+    for part in raw_parts:
+        if len(part) <= max_chars:
+            out.append(part)
+            continue
+        start = 0
+        while start < len(part):
+            end = min(start + max_chars, len(part))
+            out.append(part[start:end])
+            if end >= len(part):
+                break
+            start += step
+    return out
+
+
+def build_parent_child_chunks(docs, max_chars=MAX_CHARS, overlap_sents=OVERLAP_SENTS, char_overlap=CHAR_OVERLAP):
+    children = []
+    for parent_idx, doc in enumerate(docs):
+        sents = split_sentences(doc["text"], max_chars, char_overlap)
+        chunks = []
+        if not sents:
+            chunks.append(str(doc["text"] or ""))
+        else:
+            i = 0
+            while i < len(sents):
+                cur = []
+                length = 0
+                j = i
+                while j < len(sents):
+                    s = sents[j]
+                    if cur and length + len(s) > max_chars:
+                        break
+                    cur.append(s)
+                    length += len(s)
+                    j += 1
+                chunks.append("".join(cur))
+                if j >= len(sents):
+                    break
+                i = max(i + 1, j - overlap_sents)
+        total = len(chunks)
+        for k, chunk_text in enumerate(chunks):
+            children.append({
+                "id": f"{doc['id']}#c{k}",
+                "parent_id": doc["id"],
+                "parent_idx": parent_idx,
+                "title": doc["title"],
+                "text": chunk_text,
+                "embed_text": f"{doc['title']}。{chunk_text}",
+                "chunk_idx": k,
+                "chunk_total": total,
+            })
+    return children
+
+
+def aggregate_parent_hits(scored_children, top_k=3):
+    best = {}
+    for parent_id, chunk_idx, score in scored_children:
+        prev = best.get(parent_id)
+        if prev is None or score > prev[1] or (score == prev[1] and chunk_idx < prev[0]):
+            best[parent_id] = (chunk_idx, score)
+    ranked = sorted(best.items(), key=lambda x: (-x[1][1], x[1][0]))
+    return [pid for pid, _ in ranked[:top_k]]
+
+
+CHILDREN = build_parent_child_chunks(DOCS)
 
 # 标注集：query -> 期望命中的文档 id（允许多个等价答案）
 CASES = [
@@ -70,14 +149,13 @@ def kw_tokens(q):
 def keyword_retrieve(query, top_k=3):
     tk = kw_tokens(query)
     scored = []
-    for idx, doc in enumerate(DOCS):
+    for c in CHILDREN:
         score = 0
         for t in tk:
-            score += doc["text"].count(t) + (2 if t in doc["title"] else 0)
+            score += c["text"].count(t) + (2 if t in c["title"] else 0)
         if score > 0:
-            scored.append((idx, score))
-    scored.sort(key=lambda x: -x[1])
-    return [DOCS[i]["id"] for i, _ in scored[:top_k]]
+            scored.append((c["parent_id"], c["chunk_idx"], score))
+    return aggregate_parent_hits(scored, top_k)
 
 
 # ============ 向量检索（bge-small-zh-v1.5） ============
@@ -150,14 +228,14 @@ def doc_text(d):
     return d["title"] + "。" + d["text"]
 
 
-def vector_retrieve(query, top_k=3, doc_vecs=None, emb=None):
+def vector_retrieve(query, top_k=3, child_vecs=None, emb=None):
     emb = emb or get_embedder()
-    if doc_vecs is None:
-        doc_vecs = emb.embed([doc_text(d) for d in DOCS], is_query=False)
+    if child_vecs is None:
+        child_vecs = emb.embed([c["embed_text"] for c in CHILDREN], is_query=False)
     q_vec = emb.embed([query], is_query=True)[0]
-    sims = doc_vecs @ q_vec  # 已归一化，点积即余弦相似度
-    order = np.argsort(-sims)
-    return [DOCS[i]["id"] for i in order[:top_k]]
+    sims = child_vecs @ q_vec  # 已归一化，点积即余弦相似度
+    scored = [(c["parent_id"], c["chunk_idx"], float(sc)) for c, sc in zip(CHILDREN, sims)]
+    return aggregate_parent_hits(scored, top_k)
 
 
 def evaluate(retrieve_fn, label):
@@ -188,12 +266,21 @@ def main():
 
     print("向量检索评估中（首次运行需加载模型，稍候）…")
     emb = get_embedder()
-    doc_vecs = emb.embed([doc_text(d) for d in DOCS], is_query=False)
-    vec = evaluate(lambda q, k: vector_retrieve(q, k, doc_vecs=doc_vecs, emb=emb),
+    child_vecs = emb.embed([c["embed_text"] for c in CHILDREN], is_query=False)
+    vec = evaluate(lambda q, k: vector_retrieve(q, k, child_vecs=child_vecs, emb=emb),
                    "向量检索（bge-small-zh-v1.5）")
+    in_domain_top1 = [
+        float(np.max(child_vecs @ emb.embed([q], is_query=True)[0]))
+        for q, _ in CASES
+    ]
 
     result = {
-        "knowledge_base": {"docs": len(DOCS), "avg_chars": int(sum(len(d["text"]) for d in DOCS) / len(DOCS))},
+        "knowledge_base": {
+            "docs": len(DOCS),
+            "child_chunks": len(CHILDREN),
+            "avg_chars": int(sum(len(d["text"]) for d in DOCS) / len(DOCS)),
+            "chunk_strategy": f"parent-child (max_chars={MAX_CHARS}, overlap_sents={OVERLAP_SENTS}, char_overlap={CHAR_OVERLAP})",
+        },
         "queries": len(CASES),
         "baseline": {
             "name": kw["label"], "hit_at_1": kw["hit_at_1"], "hit_at_3": kw["hit_at_3"], "mrr": kw["mrr"],
@@ -208,13 +295,14 @@ def main():
         "hit_at_3": vec["hit_at_3"],
         "mrr": vec["mrr"],
         "model": "bge-small-zh-v1.5 (q8, 512d)",
-        "note": "向量检索用 bge-small-zh-v1.5 语义向量 + 余弦相似度，与前端浏览器内推理同一份权重；关键词为二元组基线，二者在同一 20 条查询上对比。",
+        "note": "父子切块（子块按句重叠切分召回 + 父文档聚合回填）；向量检索用 bge-small-zh-v1.5 语义向量 + 余弦相似度，与前端浏览器内推理同一份权重；关键词为二元组基线，二者在同一 20 条查询上对比。",
     }
     os.makedirs(os.path.join(ROOT, "public", "data"), exist_ok=True)
     with open(os.path.join(ROOT, "public", "data", "rag_eval.json"), "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)
 
-    print(f"\n知识库 {len(DOCS)} 篇 / 查询 {len(CASES)} 条")
+    print(f"\n知识库 {len(DOCS)} 篇父文档 / {len(CHILDREN)} 个子块 / 查询 {len(CASES)} 条")
+    print(f"域内 Top-1 余弦相似度：min={min(in_domain_top1):.3f}, avg={np.mean(in_domain_top1):.3f}")
     print(f"{'指标':<10}{'关键词基线':>14}{'向量检索':>14}{'提升':>12}")
     for key, label in [("hit_at_1", "Hit@1"), ("hit_at_3", "Hit@3"), ("mrr", "MRR")]:
         a, b = kw[key], vec[key]

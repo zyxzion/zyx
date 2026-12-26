@@ -6,7 +6,7 @@
 
 - **生产制造**：设备故障多轮诊断、质检报告生成、48h 模拟振动/温度趋势告警与 RUL 线性外推。
 - **市场营销**：客户询盘结构化分级（JSON）、多渠道文案生成（官网 / 朋友圈 / 邮件）。
-- **研发技术**：工艺知识库问答（浏览器本地 `bge-small-zh-v1.5` q8 ONNX 推理，加载失败自动回退二元组关键词检索）、专利交底书初稿。
+- **研发技术**：工艺知识库问答（父子切块：子块按句重叠召回 + 父文档完整回填；浏览器本地 `bge-small-zh-v1.5` q8 ONNX 推理，加载失败自动回退二元组关键词检索）、专利交底书初稿。
 - **效果验证**：PHM 异常检测与 RUL 回归离线评估、RAG 检索 Hit@K/MRR 对比、Prompt A/B（LLM-as-Judge）。
 
 ## 目录结构
@@ -20,16 +20,18 @@ public/
   assets/
     style.css        # 样式
     markdown.js      # 轻量 Markdown 渲染（先转义后套白名单标签）与 SSE 流式节流
+    chunker.js       # 父子切块（子块按句+重叠切分、长无标点滑窗兜底、父级聚合）
     prompts.js       # 场景提示词与示例数据
     app.js           # 交互逻辑、/api/chat 调用、本地向量检索与评估渲染
   data/              # 知识库与离线评估结果（kb.json / metrics.json / rag_eval.json）
   models/            # bge-small-zh-v1.5（q8 ONNX，22.9MB）
 ml/
   train_phm.py       # 合成时序生成、按设备分组评估、GroupKFold 阈值寻优
-  eval_rag.py        # 关键词基线 vs BGE 向量检索评估
+  eval_rag.py        # 父子切块下关键词基线 vs BGE 向量检索评估
 verify/
   render-test.js     # markdown 渲染与 XSS 断言（25 项）
   api-check.js       # edge-functions/api/chat.js 单元测试与可选线上健康检查
+  chunker-test.js    # 父子切块、重叠与父级聚合单元测试
 dev-server.js        # 零依赖本地开发服务（托管 public/ 并挂载 /api/chat）
 edgeone.json         # EdgeOne Pages 静态输出目录配置
 ```
@@ -52,6 +54,7 @@ node dev-server.js
 ```bash
 npm run test:render
 npm run test:api
+npm run test:chunker
 ```
 
 ## 部署到腾讯云 EdgeOne Pages
@@ -84,17 +87,17 @@ python ml/eval_rag.py    # 更新 public/data/rag_eval.json
 
 RUL 回归（≤48h）：Ridge MAE **6.76h**（RMSE 8.19h），优于 GBR（6.81h）和 RF（7.04h）。
 
-**RAG 检索（11 篇文档，20 条查询，含 6 条同义改写）**
+**RAG 检索（11 篇父文档 / 22 个子块，父子切块 120 字上限 + 1 句重叠；20 条查询，含 6 条同义改写）**
 
 | 指标 | 关键词（二元组） | 向量检索（bge-small-zh-v1.5） |
 |---|---|---|
-| Hit@1 | 0.900 | **1.000** |
+| Hit@1 | 0.950 | **1.000** |
 | Hit@3 | 1.000 | 1.000 |
-| MRR | 0.950 | **1.000** |
+| MRR | 0.975 | **1.000** |
 
 ## 已知局限
 
 - PHM 数据基于轴承退化机理合成，实际应用需要接入真实设备历史数据重训。
 - RAG 评测集仅 11 篇文档 / 20 条查询，目前指标已饱和，需要补充难负例和域外问题。
 - `/api/chat` 的限流使用进程内 `Map`，仅在单实例内生效；高并发场景可替换为 Redis / KV。
-- 前端首次切入「研发技术」或「效果验证」时需加载 22.9MB 量化 ONNX 模型（文档向量随后缓存在 `localStorage`），超长文本（>512 token）会被截断。
+- 前端首次切入「研发技术」或「效果验证」时需加载 22.9MB 量化 ONNX 模型（子块向量随后缓存在 `localStorage`）；入库已通过父子切块把长文档拆为 ≤120 字重叠子块后再向量化，避免超长文本直接截断。`VEC_MIN_SCORE = 0.45` 为经验阈值，部分技术类域外问题（如编程问答）得分可能接近 0.48，需依赖提示词拒答规则做二次兜底。

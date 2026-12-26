@@ -1,14 +1,16 @@
 {
   "knowledge_base": {
     "docs": 11,
-    "avg_chars": 165
+    "child_chunks": 22,
+    "avg_chars": 165,
+    "chunk_strategy": "parent-child (max_chars=120, overlap_sents=1, char_overlap=20)"
   },
   "queries": 20,
   "baseline": {
     "name": "关键词（二元组）",
-    "hit_at_1": 0.9,
+    "hit_at_1": 0.95,
     "hit_at_3": 1.0,
-    "mrr": 0.95,
+    "mrr": 0.975,
     "misses": []
   },
   "vector": {
@@ -22,5 +24,5 @@
   "hit_at_3": 1.0,
   "mrr": 1.0,
   "model": "bge-small-zh-v1.5 (q8, 512d)",
-  "note": "向量检索用 bge-small-zh-v1.5 语义向量 + 余弦相似度，与前端浏览器内推理同一份权重；关键词为二元组基线，二者在同一 20 条查询上对比。"
+  "note": "父子切块（子块按句重叠切分召回 + 父文档聚合回填）；向量检索用 bge-small-zh-v1.5 语义向量 + 余弦相似度，与前端浏览器内推理同一份权重；关键词为二元组基线，二者在同一 20 条查询上对比。"
 }
