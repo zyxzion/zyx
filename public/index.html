@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>轻量化 LLM 与本地 RAG 助手 · 工业 AI 工程工作台</title>
-<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/style.css?v=20261226-ui2">
 </head>
 <body>
 
@@ -28,7 +28,7 @@
     <div class="rail-nav-label">功能模块</div>
     <nav role="tablist" aria-label="场景模块">
       <button type="button" role="tab" id="tab-btn-rd" class="active" aria-selected="true" data-tab="rd">
-        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
           <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
         </svg>
@@ -36,7 +36,7 @@
         <span class="nav-meta">22块</span>
       </button>
       <button type="button" role="tab" id="tab-btn-eval" aria-selected="false" data-tab="eval">
-        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="18" y1="20" x2="18" y2="10"/>
           <line x1="12" y1="20" x2="12" y2="4"/>
           <line x1="6" y1="20" x2="6" y2="14"/>
@@ -45,7 +45,7 @@
         <span class="nav-meta">1.00</span>
       </button>
       <button type="button" role="tab" id="tab-btn-prod" aria-selected="false" data-tab="prod">
-        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="3"/>
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
         </svg>
@@ -53,7 +53,7 @@
         <span class="nav-meta">3工具</span>
       </button>
       <button type="button" role="tab" id="tab-btn-mkt" aria-selected="false" data-tab="mkt">
-        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
         </svg>
         <span>市场营销</span>
@@ -148,7 +148,15 @@
               <div class="pane-heading">命中子块与得分</div>
               <div class="pane-sub">展示余弦相似度最高子块（生成时自动回填完整父文档）</div>
               <div id="ragCites">
-                <div class="kbchunk empty">提问后在此查看命中子块编号、余弦相似度、以及父文档回填状态。</div>
+                <div class="kbchunk empty">
+                  <div class="empty-title">当前已索引知识库（11 父 / 22 子）</div>
+                  <div class="empty-list">
+                    <span><b>生产 6</b> · 刀具、主轴、液压、质检、点检、表面处理</span>
+                    <span><b>研发 3</b> · 热处理、挤压工艺、专利规范</span>
+                    <span><b>营销 2</b> · 客户投诉、询盘响应</span>
+                  </div>
+                  <div class="empty-tip">点击左侧「一键试问」查看真实余弦相似度与父文档回填。</div>
+                </div>
               </div>
             </aside>
           </div>
@@ -398,6 +406,6 @@
   </div>
 </div>
 
-<script type="module" src="assets/app.js"></script>
+<script type="module" src="assets/app.js?v=20261226-ui2"></script>
 </body>
 </html>

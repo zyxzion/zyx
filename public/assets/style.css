@@ -39,7 +39,7 @@
   --font-sans: "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --rail-w: 236px;
+  --rail-w: 248px;
   --topbar-h: 56px;
   --radius: 8px;
   --radius-sm: 5px;
@@ -736,7 +736,14 @@ label:first-child { margin-top: 0; }
   border-style: dashed;
   background: var(--surface-sub);
   color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
+.empty-title { font-size: 12.5px; font-weight: 600; color: var(--text); }
+.empty-list { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--text-sec); }
+.empty-list b { color: var(--accent); font-family: var(--font-mono); font-weight: 600; }
+.empty-tip { font-size: 12px; color: var(--muted); padding-top: 6px; border-top: 1px dashed var(--border); }
 .kbchunk.refused {
   background: var(--signal-tint);
   border-color: var(--signal-border);
@@ -752,7 +759,8 @@ label:first-child { margin-top: 0; }
   background: var(--surface);
   font-size: 12px;
   color: var(--text-sec);
-  margin-bottom: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* Charts, Alerts, Metrics */

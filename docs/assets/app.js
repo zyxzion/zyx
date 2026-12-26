@@ -1,6 +1,6 @@
-import { esc, renderMD, streamTo, parseJSONLoose } from './markdown.js';
-import { CHUNK_CONFIG, buildParentChildChunks, aggregateParentHits } from './chunker.js';
-import { isStaticDemoHost, streamDemoLLM } from './demo-llm.js';
+import { esc, renderMD, streamTo, parseJSONLoose } from './markdown.js?v=20261226-ui2';
+import { CHUNK_CONFIG, buildParentChildChunks, aggregateParentHits } from './chunker.js?v=20261226-ui2';
+import { isStaticDemoHost, streamDemoLLM } from './demo-llm.js?v=20261226-ui2';
 import {
   DIAG_WELCOME,
   DIAG_SYSTEM,
@@ -15,7 +15,7 @@ import {
   AB_V1,
   AB_V2,
   AB_JUDGE
-} from './prompts.js';
+} from './prompts.js?v=20261226-ui2';
 
 const DATA_VERSION = 'v5';
 const STATIC_DEMO = isStaticDemoHost(window.location.hostname);
