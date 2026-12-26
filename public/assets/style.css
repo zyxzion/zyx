@@ -548,6 +548,47 @@ label:first-child { margin-top: 0; }
 .empty-list b { font-family: var(--font-mono); color: var(--rubric); }
 .empty-tip { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--rule); font-size: 12px; color: var(--ink-muted); }
 
+.kb-catalog {
+  margin-top: 12px;
+  border-top: 1px solid var(--rule);
+  padding-top: 9px;
+}
+.kb-catalog summary {
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  user-select: none;
+}
+.kb-catalog summary:hover { color: var(--rubric); }
+.kb-cat-list {
+  margin-top: 8px;
+  max-height: 290px;
+  overflow-y: auto;
+  border: 1px solid var(--rule);
+  background: var(--paper-soft);
+}
+.kb-cat-item {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 38px;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 9px;
+  border-bottom: 1px solid #e4ddd0;
+  font-size: 12px;
+  color: var(--ink-sec);
+}
+.kb-cat-item:last-child { border-bottom: none; }
+.kb-cat-tag {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--rubric);
+  font-weight: 600;
+}
+.kb-cat-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kb-cat-cnt { font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); text-align: right; }
+
 /* Standard Ruled Modules (Below sheet & other tabs) */
 .module {
   margin-top: 26px;

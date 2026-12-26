@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>轻量化 LLM 与本地 RAG 助手 · 工艺手册工作台</title>
-<link rel="stylesheet" href="assets/style.css?v=20261227-ref1">
+<link rel="stylesheet" href="assets/style.css?v=20261227-kb30">
 </head>
 <body>
 
@@ -26,8 +26,8 @@
   <div class="spec-items">
     <span>MODEL <b>bge-small-zh q8</b></span>
     <span>CHUNKING <b>父子 120字+1句</b></span>
-    <span>INDEX <b>11 父 / 22 子</b></span>
-    <span>HIT@1 <b>1.000</b></span>
+    <span id="specIndex">INDEX <b>30 父 / 81 子</b></span>
+    <span id="specHit1">HIT@1 <b>0.950</b></span>
     <span class="spec-gate">GATE <b>≥ 0.45 拒答</b></span>
   </div>
   <div class="spec-actions">
@@ -51,10 +51,10 @@
 
         <div class="toolbar-row">
           <div class="chips" id="kbFilter" role="group" aria-label="知识库分类筛选">
-            <button type="button" class="on" data-tag="all">全部 (11)</button>
-            <button type="button" data-tag="生产">生产</button>
-            <button type="button" data-tag="营销">营销</button>
-            <button type="button" data-tag="研发">研发</button>
+            <button type="button" class="on" data-tag="all">全部 (30)</button>
+            <button type="button" data-tag="生产">生产 (14)</button>
+            <button type="button" data-tag="营销">营销 (7)</button>
+            <button type="button" data-tag="研发">研发 (9)</button>
           </div>
           <div class="embed-status" id="embedStatus">向量模型初始化中…</div>
         </div>
@@ -91,11 +91,11 @@
         </div>
         <div id="ragCites">
           <div class="ref-block is-empty">
-            <div class="empty-title">当前已索引知识库（11 篇父文档 / 22 个子块）</div>
+            <div class="empty-title">当前已索引知识库（30 篇父文档 / 81 个子块）</div>
             <div class="empty-list">
-              <span><b>生产 6</b> · 刀具、主轴、液压、质检、点检、表面处理</span>
-              <span><b>研发 3</b> · 热处理、挤压工艺、专利规范</span>
-              <span><b>营销 2</b> · 客户投诉、询盘响应</span>
+              <span><b>生产 14</b> · 刀具、主轴、液压、质检、点检、切削液、夹具、报警、SPC、MES…</span>
+              <span><b>研发 9</b> · 热处理、挤压、专利、CAM、选型、CMM、氧化、NPI、DFM</span>
+              <span><b>营销 7</b> · 客诉、询盘、打样、ECN、包装、SAT 交付、报价成本</span>
             </div>
             <div class="empty-tip">点击左侧「一键试问」，中缝编号标尺会同步点亮对应引用与 0.45 拒答闸门。</div>
           </div>
@@ -190,7 +190,7 @@
           <div class="k">数据来源</div><div>PHM 时序为基于轴承退化机理的合成数据（指数磨损 + 工况波动 + 传感器噪声），实际落地需接入设备历史数据重训。</div>
           <div class="k">防泄漏</div><div>按设备分组划分训练与测试集（GroupShuffle），避免同设备相邻窗口同时进入两侧。</div>
           <div class="k">阈值选择</div><div>分类阈值只在训练集 GroupKFold 上寻优，测试集不参与调参。</div>
-          <div class="k">检索局限</div><div>当前为 11 篇父文档 / 22 个子块 / 20 条查询，BGE 向量检索 Hit@1 = 1.000；评测集偏小，后续需补充难负例与技术类域外问题（0.45 阈值下依赖提示词拒答二次兜底）。</div>
+          <div class="k">检索局限</div><div id="evalLimitText">当前为 30 篇父文档 / 81 个子块 / 40 条查询，BGE 向量检索 Hit@1 = 0.950（关键词基线 0.825），仍有 1 条口语查询未进 Top-3；后续可补 BM25+向量混合检索与 Rerank。</div>
           <div class="k">限流保护</div><div>前端按钮互斥防连点，服务端 `/api/chat` 限制单 IP 频率并校验来源与输入长度。</div>
         </div>
       </div>
@@ -345,6 +345,6 @@
   </section>
 </main>
 
-<script type="module" src="assets/app.js?v=20261227-ref1"></script>
+<script type="module" src="assets/app.js?v=20261227-kb30"></script>
 </body>
 </html>

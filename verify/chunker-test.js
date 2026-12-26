@@ -10,13 +10,17 @@ import {
 } from '../public/assets/chunker.js';
 
 const kbPath = new URL('../public/data/kb.json', import.meta.url);
+const evalPath = new URL('../public/data/rag_eval.json', import.meta.url);
 const kb = JSON.parse(fs.readFileSync(kbPath, 'utf-8'));
+const ragEval = JSON.parse(fs.readFileSync(evalPath, 'utf-8'));
 const docs = kb.docs;
 
 const { parents, children } = buildParentChildChunks(docs);
+assert.equal(docs.length, 30, `expected 30 docs, got ${docs.length}`);
 assert.equal(parents.length, docs.length, 'parents length mismatch');
 assert.ok(children.length > docs.length, 'expected more child chunks than parent docs');
-assert.ok(children.length / docs.length >= 2, `expected avg >= 2 chunks/doc, got ${children.length / docs.length}`);
+assert.ok(children.length / docs.length >= 2.5, `expected avg >= 2.5 chunks/doc, got ${children.length / docs.length}`);
+assert.equal(children.length, ragEval.knowledge_base.child_chunks, 'JS/Python child_chunks mismatch');
 
 const byParent = new Map();
 for (const c of children) {

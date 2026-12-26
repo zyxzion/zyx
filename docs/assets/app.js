@@ -1,6 +1,6 @@
-import { esc, renderMD, streamTo, parseJSONLoose } from './markdown.js?v=20261227-ref1';
-import { CHUNK_CONFIG, buildParentChildChunks, aggregateParentHits } from './chunker.js?v=20261227-ref1';
-import { isStaticDemoHost, streamDemoLLM } from './demo-llm.js?v=20261227-ref1';
+import { esc, renderMD, streamTo, parseJSONLoose } from './markdown.js?v=20261227-kb30';
+import { CHUNK_CONFIG, buildParentChildChunks, aggregateParentHits } from './chunker.js?v=20261227-kb30';
+import { isStaticDemoHost, streamDemoLLM } from './demo-llm.js?v=20261227-kb30';
 import {
   DIAG_WELCOME,
   DIAG_SYSTEM,
@@ -15,9 +15,9 @@ import {
   AB_V1,
   AB_V2,
   AB_JUDGE
-} from './prompts.js?v=20261227-ref1';
+} from './prompts.js?v=20261227-kb30';
 
-const DATA_VERSION = 'v5';
+const DATA_VERSION = 'v6';
 const STATIC_DEMO = isStaticDemoHost(window.location.hostname);
 const dataUrl = p => `${p}?v=${DATA_VERSION}`;
 const BUSY_BUTTONS = ['diagSend', 'qcGen', 'phmAI', 'mktRun', 'copyRun', 'ragSend', 'patRun', 'abRun'];
@@ -518,13 +518,49 @@ let kbFilterTag = 'all';
 let kbLoaded = false;
 const ragMsgs = document.getElementById('ragMsgs');
 
+function renderKbEmptyState() {
+  const citeBox = document.getElementById('ragCites');
+  if (!citeBox) return;
+  const prodDocs = KB.filter(d => (d.tags || []).includes('生产'));
+  const rdDocs = KB.filter(d => (d.tags || []).includes('研发'));
+  const mktDocs = KB.filter(d => (d.tags || []).includes('营销'));
+  const chunkCountByParent = new Map();
+  for (const c of KB_CHUNKS) {
+    chunkCountByParent.set(c.parentId, (chunkCountByParent.get(c.parentId) || 0) + 1);
+  }
+  const catalogItems = KB.map(d => {
+    const tag = (d.tags && d.tags[0]) || '通用';
+    const cnt = chunkCountByParent.get(d.id) || 1;
+    return `<div class="kb-cat-item"><span class="kb-cat-tag">${esc(tag)}</span><span class="kb-cat-title">${esc(d.title)}</span><span class="kb-cat-cnt">${cnt}块</span></div>`;
+  }).join('');
+  citeBox.innerHTML =
+    `<div class="ref-block is-empty">` +
+    `<div class="empty-title">当前已索引知识库（${KB.length} 篇父文档 / ${KB_CHUNKS.length} 个子块）</div>` +
+    `<div class="empty-list">` +
+    `<span><b>生产 ${prodDocs.length}</b> · 刀具、主轴、液压、质检、点检、切削液、夹具、报警、SPC、MES…</span>` +
+    `<span><b>研发 ${rdDocs.length}</b> · 热处理、挤压、专利、CAM、选型、CMM、氧化、NPI、DFM</span>` +
+    `<span><b>营销 ${mktDocs.length}</b> · 客诉、询盘、打样、ECN、包装、SAT 交付、报价成本</span>` +
+    `</div>` +
+    `<details class="kb-catalog"><summary>展开查看全部 ${KB.length} 篇知识库目录</summary><div class="kb-cat-list">${catalogItems}</div></details>` +
+    `<div class="empty-tip">点击左侧「一键试问」，中缝编号标尺会同步点亮对应引用与 0.45 拒答闸门。</div>` +
+    `</div>`;
+}
+
 fetch(dataUrl('data/kb.json'))
   .then(r => r.json())
   .then(j => {
     KB = j.docs || [];
     KB_CHUNKS = buildParentChildChunks(KB).children;
     kbLoaded = true;
-    pushMsg(ragMsgs, 'assistant', `知识库已加载：${KB.length} 篇父文档 / ${KB_CHUNKS.length} 个子块（父子切块，覆盖设备/工艺/质量/营销/研发规范）。提问先用子块精准检索，再回填完整父文档生成回答并标注引用。`);
+    const specIdx = document.getElementById('specIndex');
+    if (specIdx) specIdx.innerHTML = `INDEX <b>${KB.length} 父 / ${KB_CHUNKS.length} 子</b>`;
+    document.querySelectorAll('#kbFilter button').forEach(btn => {
+      const tag = btn.dataset.tag;
+      const n = tag === 'all' ? KB.length : KB.filter(d => (d.tags || []).includes(tag)).length;
+      btn.textContent = tag === 'all' ? `全部 (${n})` : `${tag} (${n})`;
+    });
+    renderKbEmptyState();
+    pushMsg(ragMsgs, 'assistant', `知识库已加载：${KB.length} 篇父文档 / ${KB_CHUNKS.length} 个子块（父子切块，覆盖生产/研发/质量/MES/交付/营销规范）。提问先用子块精准检索，再回填完整父文档生成回答并标注引用。`);
     if (wantEmbedder) ensureEmbedder();
   })
   .catch(() => {
@@ -540,7 +576,7 @@ document.querySelectorAll('#kbFilter button').forEach(b => {
 
 const QUERY_PREFIX = '为这个句子生成表示以用于检索相关文章：';
 const VEC_MIN_SCORE = 0.45; // shortcut: 基于 BGE 经验分界，扩充域外拒答集后可做 ROC 精调
-const VEC_CACHE_KEY = 'kb_child_vecs_v2';
+const VEC_CACHE_KEY = 'kb_child_vecs_v3';
 let embedder = null;
 let docVectors = null;
 let embedderState = 'idle';
@@ -592,11 +628,11 @@ async function initEmbedder() {
     const fp = kbFingerprint();
     let docVecs = readCachedVectors(fp);
     if (!docVecs) {
-      if (status) status.textContent = '正在向量化知识库子块…';
       docVecs = [];
-      for (const c of KB_CHUNKS) {
-        const t = await embedder(c.embedText, { pooling: 'cls', normalize: true });
-        docVecs.push(Array.from(t.data));
+      for (let i = 0; i < KB_CHUNKS.length; i++) {
+        if (status) status.textContent = `正在向量化子块 ${i + 1}/${KB_CHUNKS.length}…`;
+        const t = await embedder(KB_CHUNKS[i].embedText, { pooling: 'cls', normalize: true });
+        docVecs.push(Array.from(t.data, x => Math.round(x * 1e5) / 1e5));
       }
       writeCachedVectors(fp, docVecs);
     }
@@ -831,8 +867,15 @@ fetch(dataUrl('data/metrics.json'))
 fetch(dataUrl('data/rag_eval.json'))
   .then(r => r.json())
   .then(e => {
+    const specHit1 = document.getElementById('specHit1');
+    if (specHit1 && e.vector) specHit1.innerHTML = `HIT@1 <b>${e.vector.hit_at_1.toFixed(3)}</b>`;
+    const evalLimit = document.getElementById('evalLimitText');
+    if (evalLimit && e.knowledge_base && e.vector && e.baseline) {
+      const missCount = (e.vector.misses || []).length;
+      evalLimit.textContent = `当前为 ${e.knowledge_base.docs} 篇父文档 / ${e.knowledge_base.child_chunks || '—'} 个子块 / ${e.queries} 条查询，BGE 向量检索 Hit@1 = ${e.vector.hit_at_1.toFixed(3)}（关键词基线 ${e.baseline.hit_at_1.toFixed(3)}），Top-3 未命中 ${missCount} 条；后续可补 BM25+向量混合检索与 Rerank。`;
+    }
     document.getElementById('ragMeta').textContent =
-      `知识库 ${e.knowledge_base.docs} 篇父文档${e.knowledge_base.child_chunks ? ` / ${e.knowledge_base.child_chunks} 个子块（父子切块）` : ''}（平均 ${e.knowledge_base.avg_chars} 字/篇），查询 ${e.queries} 条（含 6 条同义改写），向量模型 ${e.model || 'bge-small-zh-v1.5'}。`;
+      `知识库 ${e.knowledge_base.docs} 篇父文档${e.knowledge_base.child_chunks ? ` / ${e.knowledge_base.child_chunks} 个子块（父子切块）` : ''}（平均 ${e.knowledge_base.avg_chars} 字/篇），查询 ${e.queries} 条（含同义改写与口语排障），向量模型 ${e.model || 'bge-small-zh-v1.5'}。`;
     const b = e.baseline;
     const v = e.vector;
     const row = (label, a, c) =>
