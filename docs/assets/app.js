@@ -22,11 +22,18 @@ const STATIC_DEMO = isStaticDemoHost(window.location.hostname);
 const dataUrl = p => `${p}?v=${DATA_VERSION}`;
 const BUSY_BUTTONS = ['diagSend', 'qcGen', 'phmAI', 'mktRun', 'copyRun', 'ragSend', 'patRun', 'abRun'];
 
+const VIEW_META = {
+  rd: '研发与 RAG · 浏览器本地 BGE 父子切块向量检索 + 专利交底书初稿',
+  eval: '效果验证 · RAG 检索对比、PHM 离线评估与 Prompt A/B 实验',
+  prod: '生产制造 · 设备故障多轮诊断、质检报告与 48h 合成时序看板',
+  mkt: '市场营销 · 客户询盘结构化 JSON 分级与三渠道文案生成'
+};
+
 if (STATIC_DEMO) {
-  const sub = document.querySelector('header .sub');
-  if (sub && !sub.textContent.includes('GitHub Pages 演示版')) {
-    sub.textContent += ' · GitHub Pages 演示版（本地 BGE 父子切块检索真实运行，问答采用静态演示响应）';
-  }
+  const dot = document.getElementById('runtimeDot');
+  const txt = document.getElementById('runtimeText');
+  if (dot) dot.classList.add('demo');
+  if (txt) txt.textContent = 'Pages 演示版（本地检索真实）';
 }
 
 let busyCount = 0;
@@ -111,17 +118,39 @@ function formatError(err) {
 }
 
 /* ============ Tab ============ */
-let wantEmbedder = false;
-document.querySelectorAll('nav button').forEach(btn => {
-  btn.onclick = () => {
-    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b === btn));
-    document.querySelectorAll('.tabs').forEach(t => t.classList.toggle('active', t.id === 'tab-' + btn.dataset.tab));
-    if (btn.dataset.tab === 'rd' || btn.dataset.tab === 'eval') {
-      wantEmbedder = true;
-      if (kbLoaded) ensureEmbedder();
-    }
-  };
+let wantEmbedder = true;
+function switchTab(tabId) {
+  document.querySelectorAll('nav button[data-tab]').forEach(b => {
+    const active = b.dataset.tab === tabId;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', String(active));
+  });
+  document.querySelectorAll('.tabs').forEach(t => {
+    const active = t.id === 'tab-' + tabId;
+    t.classList.toggle('active', active);
+    t.hidden = !active;
+  });
+  const sub = document.getElementById('viewSub');
+  if (sub && VIEW_META[tabId]) sub.textContent = VIEW_META[tabId];
+  if (tabId === 'rd' || tabId === 'eval') {
+    wantEmbedder = true;
+    if (kbLoaded) ensureEmbedder();
+  }
+}
+
+document.querySelectorAll('nav button[data-tab]').forEach(btn => {
+  btn.onclick = () => switchTab(btn.dataset.tab);
 });
+document.querySelectorAll('[data-jump-tab]').forEach(btn => {
+  btn.onclick = () => switchTab(btn.dataset.jumpTab);
+});
+
+function setTraceState(stage, state) {
+  const el = document.querySelector(`#ragTrace .trace-step[data-stage="${stage}"]`);
+  if (!el) return;
+  el.classList.remove('active', 'done', 'warn');
+  if (state) el.classList.add(state);
+}
 
 /* ============ 对话渲染 ============ */
 function pushMsg(box, role, text) {
@@ -287,19 +316,19 @@ function drawChart(svgId, data, threshold, unit) {
   const min = Math.min(...data) * 0.9;
   const X = i => padL + i * (W - padL - padR) / (data.length - 1);
   const Y = v => padT + (H - padT - padB) * (1 - (v - min) / (max - min));
-  let s = `<line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="#e3e8ef"/>`;
-  s += `<line x1="${padL}" y1="${Y(threshold)}" x2="${W - padR}" y2="${Y(threshold)}" stroke="#dc2626" stroke-dasharray="5 4"/>`;
-  s += `<text x="2" y="${Y(threshold) + 4}" font-size="10" fill="#dc2626">${threshold}</text>`;
-  s += `<polyline points="${data.map((v, i) => `${X(i)},${Y(v)}`).join(' ')}" fill="none" stroke="#2563eb" stroke-width="2"/>`;
+  let s = `<line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="#d5dce4"/>`;
+  s += `<line x1="${padL}" y1="${Y(threshold)}" x2="${W - padR}" y2="${Y(threshold)}" stroke="#c83e2b" stroke-dasharray="5 4"/>`;
+  s += `<text x="2" y="${Y(threshold) + 4}" font-size="10" fill="#c83e2b">${threshold}</text>`;
+  s += `<polyline points="${data.map((v, i) => `${X(i)},${Y(v)}`).join(' ')}" fill="none" stroke="#0b6e8a" stroke-width="2"/>`;
   data.forEach((v, i) => {
-    if (v >= threshold) s += `<circle cx="${X(i)}" cy="${Y(v)}" r="3.5" fill="#dc2626"/>`;
+    if (v >= threshold) s += `<circle cx="${X(i)}" cy="${Y(v)}" r="3.5" fill="#c83e2b"/>`;
   });
-  s += `<text x="2" y="${padT + 8}" font-size="10" fill="#6b7280">${max.toFixed(1)}</text>`;
-  s += `<text x="2" y="${H - padB}" font-size="10" fill="#6b7280">${min.toFixed(1)}</text>`;
-  s += `<text x="${W - padR - 30}" y="${H - 6}" font-size="10" fill="#6b7280">${unit}</text>`;
-  s += `<text x="${padL - 4}" y="${H - 6}" font-size="10" fill="#6b7280">0h</text>`;
-  s += `<text x="${W / 2 - 12}" y="${H - 6}" font-size="10" fill="#6b7280">24h</text>`;
-  s += `<text x="${W - padR - 16}" y="${H - 6}" font-size="10" fill="#6b7280">48h</text>`;
+  s += `<text x="2" y="${padT + 8}" font-size="10" fill="#5a6a7e">${max.toFixed(1)}</text>`;
+  s += `<text x="2" y="${H - padB}" font-size="10" fill="#5a6a7e">${min.toFixed(1)}</text>`;
+  s += `<text x="${W - padR - 30}" y="${H - 6}" font-size="10" fill="#5a6a7e">${unit}</text>`;
+  s += `<text x="${padL - 4}" y="${H - 6}" font-size="10" fill="#5a6a7e">0h</text>`;
+  s += `<text x="${W / 2 - 12}" y="${H - 6}" font-size="10" fill="#5a6a7e">24h</text>`;
+  s += `<text x="${W - padR - 16}" y="${H - 6}" font-size="10" fill="#5a6a7e">48h</text>`;
   svg.innerHTML = s;
 }
 
@@ -605,20 +634,29 @@ document.getElementById('ragSend').onclick = async () => {
   if (!q) return;
   input.value = '';
   pushMsg(ragMsgs, 'user', q);
+  setTraceState('retrieve', 'active');
+  setTraceState('backfill', '');
   const hits = await retrieveMulti(q, 3);
   const citeBox = document.getElementById('ragCites');
   citeBox.innerHTML = '';
   if (!hits.length) {
-    citeBox.innerHTML = `<div class="kbchunk">未检索到相关片段（可能低于相似度阈值 ${VEC_MIN_SCORE}、被标签过滤或超出知识库范围）</div>`;
+    setTraceState('retrieve', 'warn');
+    setTraceState('backfill', 'warn');
+    citeBox.innerHTML = `<div class="kbchunk refused">未检索到相关子块（低于相似度阈值 ${VEC_MIN_SCORE}、被分类过滤或超出知识库范围），已触发拒答保护。</div>`;
   } else {
+    setTraceState('retrieve', 'done');
+    setTraceState('backfill', 'active');
     hits.forEach((h, i) => {
       const parent = KB[h.parentIdx];
       const child = KB_CHUNKS[h.childIdx];
       const d = document.createElement('div');
       d.className = 'kbchunk';
-      const scoreText = h.mode === 'vector' ? `余弦相似度 ${h.score.toFixed(4)}` : `关键词匹配分 ${h.score}`;
+      const scoreText = h.mode === 'vector' ? `cos ${h.score.toFixed(4)}` : `kw ${h.score}`;
       const snippet = child.text.length > 110 ? child.text.slice(0, 110) + '…' : child.text;
-      d.innerHTML = `<b>[${i + 1}] ${esc(parent.title)}</b> <span style="font-size:11px;color:var(--muted)">子块 ${child.chunkIdx + 1}/${child.chunkTotal}</span><br>${esc(snippet)}（${scoreText} · 已回填完整父文档）`;
+      d.innerHTML =
+        `<div class="kbchunk-head"><b>[${i + 1}] ${esc(parent.title)}</b><span class="kbchunk-badge">子块 ${child.chunkIdx + 1}/${child.chunkTotal}</span></div>` +
+        `<div>${esc(snippet)}</div>` +
+        `<div class="kbchunk-foot"><span>${scoreText}</span><span>已回填父文档</span></div>`;
       citeBox.appendChild(d);
     });
   }
@@ -641,6 +679,7 @@ document.getElementById('ragSend').onclick = async () => {
     ];
     await streamLLM({ messages, signal: ragController.signal, onDelta: t => stream.push(t) });
     stream.flush();
+    if (hits.length) setTraceState('backfill', 'done');
   } catch (err) {
     if (err?.name === 'AbortError') {
       stream.push('\n\n[已停止生成]');
@@ -660,6 +699,13 @@ document.getElementById('ragSend').onclick = async () => {
     ragMsgs.scrollTop = ragMsgs.scrollHeight;
   }
 };
+document.querySelectorAll('[data-fill-rag]').forEach(btn => {
+  btn.onclick = () => {
+    const input = document.getElementById('ragInput');
+    if (input) input.value = btn.dataset.fillRag;
+    document.getElementById('ragSend').click();
+  };
+});
 document.getElementById('ragInput').addEventListener('keydown', e => {
   if (e.key === 'Enter') {
     e.preventDefault();
@@ -716,7 +762,7 @@ fetch(dataUrl('data/metrics.json'))
     const bestCls = Object.keys(tuned).length
       ? Object.entries(tuned).sort((a, b) => b[1].f1 - a[1].f1)[0][0]
       : Object.entries(m.classification).sort((a, b) => b[1].f1 - a[1].f1)[0][0];
-    let t1 = '<div style="font-size:13px;font-weight:600;margin-bottom:8px">异常检测（距失效 ≤12h，F1 为主指标）</div><table><tr><th>模型</th><th>默认阈值 P / R / F1</th><th>寻优阈值</th><th>寻优后 P / R / F1</th><th>AUC</th></tr>';
+    let t1 = '<div class="pane-heading" style="margin-bottom:8px">异常检测（距失效 ≤12h，F1 为主指标）</div><div class="table-wrapper" tabindex="0" role="region" aria-label="异常检测模型指标"><table><tr><th>模型</th><th>默认阈值 P / R / F1</th><th>寻优阈值</th><th>寻优后 P / R / F1</th><th>AUC</th></tr>';
     for (const [name, v] of Object.entries(m.classification)) {
       const o = tuned[name];
       t1 += `<tr class="${name === bestCls ? 'best' : ''}"><td>${esc(name)}</td>` +
@@ -733,15 +779,15 @@ fetch(dataUrl('data/metrics.json'))
     if (lr0 && lr1 && gb0 && gb1) {
       clsHint = `阈值寻优：LogisticRegression 提高阈值（${lr1.threshold.toFixed(2)}）后 F1 从 ${lr0.f1.toFixed(3)} 提升至 ${lr1.f1.toFixed(3)}；GradientBoosting 降低阈值（${gb1.threshold.toFixed(2)}）后 F1 从 ${gb0.f1.toFixed(3)} 提升至 ${gb1.f1.toFixed(3)}。具体阈值应结合停机与误报成本权衡。`;
     }
-    t1 += `</table><div class="hint">${clsHint}</div>`;
+    t1 += `</table></div><div class="hint">${clsHint}</div>`;
     document.getElementById('phmClsTable').innerHTML = t1;
 
     const bestReg = Object.entries(m.regression).sort((a, b) => a[1].mae - b[1].mae)[0][0];
-    let t2 = '<div style="font-size:13px;font-weight:600;margin-bottom:8px">剩余寿命回归（≤48h 区间，绿色为最优）</div><table><tr><th>模型</th><th>MAE（小时）</th><th>RMSE（小时）</th></tr>';
+    let t2 = '<div class="pane-heading" style="margin-bottom:8px">剩余寿命回归（≤48h 区间，绿色为最优）</div><div class="table-wrapper" tabindex="0" role="region" aria-label="剩余寿命回归指标"><table><tr><th>模型</th><th>MAE（小时）</th><th>RMSE（小时）</th></tr>';
     for (const [name, v] of Object.entries(m.regression)) {
       t2 += `<tr class="${name === bestReg ? 'best' : ''}"><td>${esc(name)}</td>${cell(v.mae.toFixed(2))}${cell(v.rmse.toFixed(2))}</tr>`;
     }
-    t2 += '</table><div class="hint">当前特征下线性模型（Ridge）MAE 最低，说明退化趋势近似线性可解，树模型并未带来额外收益。</div>';
+    t2 += '</table></div><div class="hint">当前特征下线性模型（Ridge）MAE 最低，说明退化趋势近似线性可解，树模型并未带来额外收益。</div>';
     document.getElementById('phmRegTable').innerHTML = t2;
 
     if (m.feature_importance && m.feature_importance.length) {

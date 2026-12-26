@@ -3,230 +3,399 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>轻量化 LLM 与本地 RAG 助手</title>
+<title>轻量化 LLM 与本地 RAG 助手 · 工业 AI 工程工作台</title>
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 
-<header>
-  <h1>轻量化 LLM 与本地 RAG 助手</h1>
-  <div class="sub">面向制造场景的设备诊断、工艺检索与离线评估工具</div>
-  <div class="tags">
-    <span>生产：设备诊断 · 质检报告 · 预测性维护</span>
-    <span>营销：询盘分级 · 多渠道文案</span>
-    <span>研发：工艺知识问答 · 专利交底书</span>
-    <span>验证：ML 指标 · 检索评估 · Prompt A/B</span>
-  </div>
-</header>
-
-<div class="wrap">
-  <nav>
-    <button class="active" data-tab="prod">生产制造</button>
-    <button data-tab="mkt">市场营销</button>
-    <button data-tab="rd">研发技术</button>
-    <button data-tab="eval">效果验证</button>
-  </nav>
-
-  <section class="tabs active" id="tab-prod">
-    <div class="card">
-      <h2>① 设备故障诊断 <span class="tag">多轮对话</span></h2>
-      <div class="desc">描述故障现象，输出按概率排序的可能原因、排查步骤及需确认信息。</div>
-      <div class="grid">
-        <div>
-          <div class="msgs" id="diagMsgs"></div>
-          <div class="chatbar">
-            <textarea id="diagInput" placeholder="例如：3号加工中心主轴高速运转有异响，温度偏高，加工表面出现振纹…"></textarea>
-            <button class="btn" id="diagSend">发送</button>
-            <button class="btn stop" id="diagStop" style="display:none">停止</button>
-            <button class="btn ghost" id="diagClear" type="button">清空</button>
-          </div>
-          <div class="hint">回答由大模型生成，仅供参考，实际操作以设备手册与安全规程为准。</div>
-        </div>
-        <div>
-          <div class="card" style="margin:0">
-            <h2 style="font-size:13.5px">常见故障示例</h2>
-            <div class="desc" style="margin-bottom:8px">点击填入</div>
-            <button class="btn ghost" style="display:block;width:100%;margin-bottom:7px;text-align:left" data-fill-diag="3号加工中心主轴高速运转时有异响，温度比平时高，加工表面出现振纹，怀疑轴承出了问题">主轴异响 + 振纹</button>
-            <button class="btn ghost" style="display:block;width:100%;margin-bottom:7px;text-align:left" data-fill-diag="挤压机液压系统压力不稳，油温升到65度，挤压速度波动，型材表面出现竹节纹">液压压力不稳</button>
-            <button class="btn ghost" style="display:block;width:100%;margin-bottom:7px;text-align:left" data-fill-diag="自动检测工位的视觉误报率突然升高，合格品被判不合格，照明和镜头看着都正常">视觉误报升高</button>
-            <button class="btn ghost" style="display:block;width:100%;text-align:left" data-fill-diag="CNC刀具换刀越来越频繁，加工尺寸开始漂移，切削声音变尖，切屑发蓝">刀具磨损异常</button>
-          </div>
-        </div>
+<div class="app-shell">
+  <aside class="rail" aria-label="工作台导航">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square">
+          <rect x="3" y="3" width="8" height="8"/>
+          <rect x="13" y="3" width="8" height="5"/>
+          <rect x="13" y="10" width="8" height="11"/>
+          <rect x="3" y="13" width="8" height="8"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">制造 AI 工作台</div>
+        <div class="brand-sub">LLM · 本地父子切块 RAG</div>
       </div>
     </div>
 
-    <div class="card">
-      <h2>② 质检报告生成 <span class="tag">结构化文书</span></h2>
-      <div class="desc">将检测记录整理为包含批次判定、缺陷统计、原因分析与处置建议的报告，数据不足处标注「需补充数据」。</div>
-      <div class="grid2">
-        <div>
-          <label>批次号 / 产品</label>
-          <input id="qcBatch" value="LOT-20261203-07 / 铝合金壳体 6061-T6">
-          <label>检测范围</label>
-          <input id="qcCount" value="送检 5000 件，关键尺寸全检，外观抽检 20%">
-          <label>缺陷记录（每行一条）</label>
-          <textarea id="qcDefects">尺寸超差 C122(+0.08mm) 共 12 件
+    <div class="rail-nav-label">功能模块</div>
+    <nav role="tablist" aria-label="场景模块">
+      <button type="button" role="tab" id="tab-btn-rd" class="active" aria-selected="true" data-tab="rd">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+        </svg>
+        <span>研发与 RAG</span>
+        <span class="nav-meta">22块</span>
+      </button>
+      <button type="button" role="tab" id="tab-btn-eval" aria-selected="false" data-tab="eval">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="20" x2="18" y2="10"/>
+          <line x1="12" y1="20" x2="12" y2="4"/>
+          <line x1="6" y1="20" x2="6" y2="14"/>
+        </svg>
+        <span>效果验证</span>
+        <span class="nav-meta">1.00</span>
+      </button>
+      <button type="button" role="tab" id="tab-btn-prod" aria-selected="false" data-tab="prod">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+        <span>生产制造</span>
+        <span class="nav-meta">3工具</span>
+      </button>
+      <button type="button" role="tab" id="tab-btn-mkt" aria-selected="false" data-tab="mkt">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        <span>市场营销</span>
+        <span class="nav-meta">2工具</span>
+      </button>
+    </nav>
+
+    <div class="rail-specs">
+      <div class="spec-row"><span>向量模型</span><strong>bge-small-zh q8</strong></div>
+      <div class="spec-row"><span>切块策略</span><strong>父子 · 120字+1句</strong></div>
+      <div class="spec-row"><span>知识规模</span><strong>11 父 / 22 子</strong></div>
+      <div class="spec-row"><span>拒答阈值</span><strong>cosine ≥ 0.45</strong></div>
+      <div class="mode-pill" id="runtimeMode">
+        <span class="mode-dot" id="runtimeDot" aria-hidden="true"></span>
+        <span id="runtimeText">代理接口 /api/chat</span>
+      </div>
+      <a class="rail-link" href="https://github.com/zyxzion/zyx" target="_blank" rel="noopener">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/>
+        </svg>
+        GitHub 源码仓库
+      </a>
+    </div>
+  </aside>
+
+  <div class="main-col">
+    <header class="topbar">
+      <div class="topbar-title-group">
+        <h1 id="viewTitle">轻量化 LLM 与本地 RAG 助手</h1>
+        <div class="sub" id="viewSub">研发与 RAG · 浏览器本地 BGE 父子切块向量检索 + 专利交底书初稿</div>
+      </div>
+      <div class="topbar-stats">
+        <span class="stat-chip">RAG Hit@1 <strong>1.000</strong></span>
+        <span class="stat-chip">MRR <strong>1.000</strong></span>
+        <span class="stat-chip">基线 <strong>0.950</strong></span>
+        <button type="button" class="stat-chip accent link-btn" data-jump-tab="eval">查看离线评测 →</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- 研发技术（默认首屏突出核心亮点） -->
+      <section class="tabs active" id="tab-rd" role="tabpanel" aria-labelledby="tab-btn-rd">
+        <div class="module">
+          <div class="module-head">
+            <div class="module-title">
+              <h2>工艺知识问答（RAG）</h2>
+              <span class="head-tab">本地向量 · 父子切块</span>
+            </div>
+            <p class="module-desc">子块按句重叠精准召回 → 按父文档去重并完整回填上下文 → 带引用编号生成</p>
+          </div>
+
+          <div class="rag-trace" id="ragTrace" aria-label="父子切块检索链路">
+            <span class="trace-step done" data-stage="load">父文档 <strong>11篇</strong></span>
+            <span class="trace-arrow" aria-hidden="true">→</span>
+            <span class="trace-step done" data-stage="chunk">重叠子块 <strong>22块</strong></span>
+            <span class="trace-arrow" aria-hidden="true">→</span>
+            <span class="trace-step" data-stage="retrieve">向量召回 <strong>≥0.45</strong></span>
+            <span class="trace-arrow" aria-hidden="true">→</span>
+            <span class="trace-step" data-stage="backfill">父块回填 生成</span>
+          </div>
+
+          <div class="split-rag">
+            <div class="pane-main">
+              <div class="chips-row">
+                <div class="chips" id="kbFilter" role="group" aria-label="知识库分类筛选">
+                  <button type="button" class="on" data-tag="all">全部 (11)</button>
+                  <button type="button" data-tag="生产">生产</button>
+                  <button type="button" data-tag="营销">营销</button>
+                  <button type="button" data-tag="研发">研发</button>
+                </div>
+                <div class="embed-status" id="embedStatus">向量模型初始化中…</div>
+              </div>
+
+              <div class="msgs" id="ragMsgs"></div>
+
+              <div class="quick-queries" aria-label="示例提问">
+                <span class="quick-label">一键试问：</span>
+                <button type="button" class="quick-btn" data-fill-rag="加工表面有振纹是什么原因">振刀振纹</button>
+                <button type="button" class="quick-btn" data-fill-rag="6061 固溶时效参数是多少">6061 热处理</button>
+                <button type="button" class="quick-btn" data-fill-rag="模具用久了什么时候该拆下来修">模具下机时机</button>
+                <button type="button" class="quick-btn ood" data-fill-rag="今天长沙天气怎么样">域外拒答测试</button>
+              </div>
+
+              <div class="chatbar">
+                <input id="ragInput" placeholder="输入工艺/设备/质量问题，例如：客户现场出了安全问题多久必须响应？" aria-label="RAG 提问输入框">
+                <button type="button" class="btn" id="ragSend">检索并提问</button>
+                <button type="button" class="btn stop" id="ragStop" style="display:none">停止</button>
+              </div>
+            </div>
+
+            <aside class="pane-side" aria-label="命中子块与回填状态">
+              <div class="pane-heading">命中子块与得分</div>
+              <div class="pane-sub">展示余弦相似度最高子块（生成时自动回填完整父文档）</div>
+              <div id="ragCites">
+                <div class="kbchunk empty">提问后在此查看命中子块编号、余弦相似度、以及父文档回填状态。</div>
+              </div>
+            </aside>
+          </div>
+        </div>
+
+        <div class="module">
+          <div class="module-head">
+            <div class="module-title">
+              <h2>专利交底书初稿</h2>
+              <span class="head-tab">结构化文档</span>
+            </div>
+            <p class="module-desc">将零散实验记录整理为交底书六节草稿，缺失参数自动标注「待研发补充」</p>
+          </div>
+          <div class="module-body">
+            <label for="patInput">实验记录</label>
+            <textarea id="patInput" style="min-height:96px">目标：降低 6061 挤压型材淬火后变形量。试验 1：淬火水温 20℃、转移 12s，变形 0.35mm。试验 2：水温 30℃、转移 12s，变形 0.22mm。试验 3：水温 30℃、转移 8s，变形 0.15mm。试验 4：水温 35℃、转移 8s，变形 0.28mm 且硬度下降 6HB。结论：水温 30℃ 配合 8s 内转移，变形最小且硬度合格。</textarea>
+            <div class="action-row">
+              <button type="button" class="btn" id="patRun">生成交底书初稿</button>
+              <button type="button" class="btn stop" id="patStop" style="display:none">停止</button>
+            </div>
+            <div class="report" id="patOut" style="margin-top:12px">点击「生成交底书初稿」后输出</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 效果验证 -->
+      <section class="tabs" id="tab-eval" role="tabpanel" aria-labelledby="tab-btn-eval" hidden>
+        <div class="module">
+          <div class="module-head">
+            <div class="module-title">
+              <h2>RAG 检索评估</h2>
+              <span class="head-tab ok">Hit@K / MRR</span>
+            </div>
+            <p class="module-desc" id="ragMeta">加载中…</p>
+          </div>
+          <div class="module-body">
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="RAG 检索指标对比" id="ragMetrics"></div>
+            <div id="ragMisses" style="margin-top:12px"></div>
+          </div>
+        </div>
+
+        <div class="module">
+          <div class="module-head">
+            <div class="module-title">
+              <h2>预测性维护模型离线评估</h2>
+              <span class="head-tab">Python · scikit-learn</span>
+            </div>
+            <p class="module-desc" id="phmMeta">加载中…</p>
+          </div>
+          <div class="module-body">
+            <div id="phmClsTable"></div>
+            <div id="phmRegTable" style="margin-top:16px"></div>
+            <div id="phmFi" style="margin-top:16px"></div>
+            <div class="note" style="margin-top:14px" id="phmNote"></div>
+          </div>
+        </div>
+
+        <div class="module">
+          <div class="module-head">
+            <div class="module-title">
+              <h2>Prompt A/B 实验</h2>
+              <span class="head-tab">LLM-as-Judge</span>
+            </div>
+            <p class="module-desc">固定 3 道题与同一检索父文档上下文，对比无约束直答（V1）与引用/拒答约束（V2）</p>
+          </div>
+          <div class="module-body">
+            <div class="steps">
+              <div><b>01</b>固定 3 道题与父文档上下文，控制输入变量</div>
+              <div><b>02</b>V1 与 V2 分别生成回答并交评审提示词打分</div>
+              <div><b>03</b>汇总可溯源 / 有据可依 / 清晰度均分对比</div>
+            </div>
+            <div class="action-row" style="margin-top:0">
+              <button type="button" class="btn" id="abRun">运行 A/B 实验（共 12 次调用）</button>
+              <button type="button" class="btn stop" id="abStop" style="display:none">停止</button>
+              <span class="hint" id="abProgress" style="margin:0"></span>
+            </div>
+            <div id="abResult" style="margin-top:14px"></div>
+          </div>
+        </div>
+
+        <div class="module">
+          <div class="module-head">
+            <div class="module-title">
+              <h2>数据说明与局限</h2>
+              <span class="head-tab signal">边界声明</span>
+            </div>
+          </div>
+          <div class="module-body">
+            <div class="kv">
+              <div class="k">数据来源</div><div>PHM 时序为基于轴承退化机理的合成数据（指数磨损 + 工况波动 + 传感器噪声），实际落地需接入设备历史数据重训。</div>
+              <div class="k">防泄漏</div><div>按设备分组划分训练与测试集（GroupShuffle），避免同设备相邻窗口同时进入两侧。</div>
+              <div class="k">阈值选择</div><div>分类阈值只在训练集 GroupKFold 上寻优，测试集不参与调参。</div>
+              <div class="k">检索局限</div><div>当前为 11 篇父文档 / 22 个子块 / 20 条查询，BGE 向量检索 Hit@1 = 1.000；评测集偏小，后续需补充难负例与技术类域外问题（0.45 阈值下依赖提示词拒答二次兜底）。</div>
+              <div class="k">限流保护</div><div>前端按钮互斥防连点，服务端 `/api/chat` 限制单 IP 频率并校验来源与输入长度。</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 生产制造 -->
+      <section class="tabs" id="tab-prod" role="tabpanel" aria-labelledby="tab-btn-prod" hidden>
+        <div class="module">
+          <div class="module-head">
+            <div class="module-title">
+              <h2>设备故障诊断</h2>
+              <span class="head-tab">多轮对话</span>
+            </div>
+            <p class="module-desc">输入故障现象，输出按概率排序的可能原因、排查步骤及需确认信息</p>
+          </div>
+          <div class="module-body">
+            <div class="grid">
+              <div>
+                <div class="msgs" id="diagMsgs"></div>
+                <div class="chatbar">
+                  <textarea id="diagInput" placeholder="例如：3号加工中心主轴高速运转有异响，温度偏高，加工表面出现振纹…" aria-label="故障描述输入"></textarea>
+                  <button type="button" class="btn" id="diagSend">发送</button>
+                  <button type="button" class="btn stop" id="diagStop" style="display:none">停止</button>
+                  <button type="button" class="btn ghost" id="diagClear">清空</button>
+                </div>
+                <div class="hint">回答由模型生成，仅供参考；实际操作以设备手册与安全规程为准。</div>
+              </div>
+              <div class="pane-side-block">
+                <div class="pane-heading">常见故障示例</div>
+                <div class="pane-sub">点击填入左侧对话框</div>
+                <button type="button" class="btn ghost preset-btn" data-fill-diag="3号加工中心主轴高速运转时有异响，温度比平时高，加工表面出现振纹，怀疑轴承出了问题">主轴异响 + 振纹</button>
+                <button type="button" class="btn ghost preset-btn" data-fill-diag="挤压机液压系统压力不稳，油温升到65度，挤压速度波动，型材表面出现竹节纹">液压压力不稳</button>
+                <button type="button" class="btn ghost preset-btn" data-fill-diag="自动检测工位的视觉误报率突然升高，合格品被判不合格，照明和镜头看着都正常">视觉误报升高</button>
+                <button type="button" class="btn ghost preset-btn" data-fill-diag="CNC刀具换刀越来越频繁，加工尺寸开始漂移，切削声音变尖，切屑发蓝">刀具磨损异常</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="module">
+          <div class="module-head">
+            <div class="module-title">
+              <h2>质检报告生成</h2>
+              <span class="head-tab">结构化文书</span>
+            </div>
+            <p class="module-desc">整理检测记录为批次判定、缺陷统计、原因分析与处置建议，数据不足处标注「需补充数据」</p>
+          </div>
+          <div class="module-body">
+            <div class="grid2">
+              <div>
+                <label for="qcBatch">批次号 / 产品</label>
+                <input id="qcBatch" value="LOT-20261203-07 / 铝合金壳体 6061-T6">
+                <label for="qcCount">检测范围</label>
+                <input id="qcCount" value="送检 5000 件，关键尺寸全检，外观抽检 20%">
+                <label for="qcDefects">缺陷记录（每行一条）</label>
+                <textarea id="qcDefects">尺寸超差 C122(+0.08mm) 共 12 件
 表面划伤 共 7 件，集中于同一腔位
 气孔 共 3 件
 装配孔位置度超差 共 2 件</textarea>
-          <label>其他说明</label>
-          <input id="qcNote" value="换班后开机首检合格；C122 尺寸近三批呈缓慢增大趋势">
-          <div style="margin-top:12px">
-            <button class="btn" id="qcGen">生成质检报告</button>
-            <button class="btn stop" id="qcStop" style="display:none">停止</button>
+                <label for="qcNote">其他说明</label>
+                <input id="qcNote" value="换班后开机首检合格；C122 尺寸近三批呈缓慢增大趋势">
+                <div class="action-row">
+                  <button type="button" class="btn" id="qcGen">生成质检报告</button>
+                  <button type="button" class="btn stop" id="qcStop" style="display:none">停止</button>
+                </div>
+              </div>
+              <div>
+                <div class="report" id="qcReport" style="min-height:290px">点击「生成质检报告」后输出</div>
+              </div>
+            </div>
           </div>
         </div>
-        <div>
-          <div class="report" id="qcReport" style="min-height:300px">点击「生成质检报告」后流式输出</div>
-        </div>
-      </div>
-    </div>
 
-    <div class="card">
-      <h2>③ 预测性维护看板 <span class="tag">时序分析</span></h2>
-      <div class="desc">48 小时模拟主轴振动与温度曲线，支持超阈值告警、线性外推停机时间与维护建议。离线模型指标见「效果验证」页。</div>
-      <div class="metrics">
-        <div class="metric"><div class="v" id="phmVib">-</div><div class="k">当前振动 mm/s</div></div>
-        <div class="metric"><div class="v" id="phmTemp">-</div><div class="k">当前温度 ℃</div></div>
-        <div class="metric"><div class="v" id="phmRul">-</div><div class="k">外推至停机线（7.1 mm/s）</div></div>
-      </div>
-      <div class="grid2" style="margin-top:4px">
-        <div class="chartbox"><h3>主轴振动趋势（阈值 4.5 mm/s）</h3><svg id="svgVib" viewBox="0 0 460 160" width="100%"></svg></div>
-        <div class="chartbox"><h3>主轴温度趋势（阈值 68 ℃）</h3><svg id="svgTemp" viewBox="0 0 460 160" width="100%"></svg></div>
-      </div>
-      <div style="margin-top:14px">
-        <div style="font-size:13px;font-weight:600;margin-bottom:8px">实时告警</div>
-        <div id="phmAlerts"></div>
-        <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <button class="btn" id="phmAI">生成维护建议</button>
-          <button class="btn stop" id="phmStop" style="display:none">停止</button>
-        </div>
-        <div class="report" id="phmReport" style="margin-top:10px">点击「生成维护建议」后输出</div>
-      </div>
-    </div>
-  </section>
-
-  <section class="tabs" id="tab-mkt">
-    <div class="card">
-      <h2>① 客户询盘分级 <span class="tag">JSON 输出</span></h2>
-      <div class="desc">将邮件或聊天原文解析为结构化字段（等级、产品、交期、信息缺口、跟进动作与回复建议），可直接对接 CRM。</div>
-      <div class="grid">
-        <div>
-          <label>询盘原文</label>
-          <textarea id="mktInput" style="min-height:120px">张经理您好，我们是做光伏支架的，想了解你们 6061-T6 铝型材，规格 40×40，月用量大概 5 吨，需要阳极氧化黑色，交期希望 15 天内。另外报价要含税到上海港，麻烦发一下材质证明和盐雾测试报告。</textarea>
-          <div style="margin-top:10px">
-            <button class="btn" id="mktRun">分析并结构化</button>
-            <button class="btn ghost" id="mktSample">换一个示例</button>
+        <div class="module">
+          <div class="module-head">
+            <div class="module-title">
+              <h2>预测性维护看板</h2>
+              <span class="head-tab signal">合成时序演练</span>
+            </div>
+            <p class="module-desc">48 小时模拟主轴振动与温度曲线，支持超阈值告警、线性外推停机时间与维护建议</p>
+          </div>
+          <div class="module-body">
+            <div class="metrics">
+              <div class="metric"><div class="v" id="phmVib">-</div><div class="k">当前振动 mm/s</div></div>
+              <div class="metric"><div class="v" id="phmTemp">-</div><div class="k">当前温度 ℃</div></div>
+              <div class="metric"><div class="v" id="phmRul">-</div><div class="k">外推至停机线（7.1 mm/s）</div></div>
+            </div>
+            <div class="grid2">
+              <div class="chartbox"><h3>主轴振动趋势（阈值 4.5 mm/s）</h3><svg id="svgVib" viewBox="0 0 460 160" width="100%"></svg></div>
+              <div class="chartbox"><h3>主轴温度趋势（阈值 68 ℃）</h3><svg id="svgTemp" viewBox="0 0 460 160" width="100%"></svg></div>
+            </div>
+            <div style="margin-top:14px">
+              <div class="pane-heading" style="margin-bottom:8px">实时告警</div>
+              <div id="phmAlerts"></div>
+              <div class="action-row" style="margin-top:10px">
+                <button type="button" class="btn" id="phmAI">生成维护建议</button>
+                <button type="button" class="btn stop" id="phmStop" style="display:none">停止</button>
+              </div>
+              <div class="report" id="phmReport" style="margin-top:10px">点击「生成维护建议」后输出</div>
+            </div>
           </div>
         </div>
-        <div>
-          <div style="font-size:13px;font-weight:600;margin-bottom:8px">结构化结果</div>
-          <div id="mktResult" style="font-size:13px;color:var(--muted)">点击「分析并结构化」后展示</div>
-        </div>
-      </div>
-    </div>
+      </section>
 
-    <div class="card">
-      <h2>② 多渠道文案生成 <span class="tag">文案</span></h2>
-      <div class="desc">基于同一组产品卖点，按官网、朋友圈、客户邮件三种语境分别生成文案。</div>
-      <label>产品与卖点</label>
-      <textarea id="copyInput" style="min-height:80px">6061-T6 铝型材，抗拉强度≥310MPa，尺寸公差±0.1mm，通过 720h 中性盐雾测试，适用于光伏支架与自动化设备框架；自有挤压+热处理产线，15 天交期。</textarea>
-      <div style="margin-top:10px">
-        <button class="btn" id="copyRun">生成三渠道文案</button>
-        <button class="btn stop" id="copyStop" style="display:none">停止</button>
-      </div>
-      <div class="report" id="copyOut" style="margin-top:10px">点击「生成三渠道文案」后输出</div>
-    </div>
-  </section>
-
-  <section class="tabs" id="tab-rd">
-    <div class="card">
-      <h2>① 工艺知识问答（RAG） <span class="tag">本地向量 · 父子切块</span></h2>
-      <div class="desc">内置 11 篇设备、工艺、质量与研发规范，采用父子切块（子块按句重叠召回 + 父文档完整回填），在浏览器本地检索后生成回答并标注引用编号。</div>
-      <div class="grid">
-        <div>
-          <div class="chips" id="kbFilter">
-            <button class="on" data-tag="all">全部</button>
-            <button data-tag="生产">生产</button>
-            <button data-tag="营销">营销</button>
-            <button data-tag="研发">研发</button>
+      <!-- 市场营销 -->
+      <section class="tabs" id="tab-mkt" role="tabpanel" aria-labelledby="tab-btn-mkt" hidden>
+        <div class="module">
+          <div class="module-head">
+            <div class="module-title">
+              <h2>客户询盘分级</h2>
+              <span class="head-tab">JSON 输出</span>
+            </div>
+            <p class="module-desc">将邮件或聊天原文解析为结构化字段（等级、产品、交期、信息缺口、跟进动作与回复建议）</p>
           </div>
-          <div class="msgs" id="ragMsgs" style="height:300px"></div>
-          <div class="chatbar">
-            <input id="ragInput" placeholder="例如：6061 固溶时效参数是多少？" style="flex:1">
-            <button class="btn" id="ragSend">提问</button>
-            <button class="btn stop" id="ragStop" style="display:none">停止</button>
-          </div>
-          <div class="hint">试试：刀具寿命判断标准 / 客户投诉多久响应 / 挤压速度过快有什么缺陷</div>
-        </div>
-        <div>
-          <div class="card" style="margin:0">
-            <h2 style="font-size:13.5px">命中片段</h2>
-            <div class="desc" style="margin-bottom:6px">查看命中子块与相似度得分（生成回答时自动回填完整父文档）</div>
-            <div id="embedStatus" class="hint" style="margin-bottom:8px">向量模型按需加载（切入本页时自动初始化）</div>
-            <div id="ragCites">提问后显示</div>
+          <div class="module-body">
+            <div class="grid">
+              <div>
+                <label for="mktInput">询盘原文</label>
+                <textarea id="mktInput" style="min-height:130px">张经理您好，我们是做光伏支架的，想了解你们 6061-T6 铝型材，规格 40×40，月用量大概 5 吨，需要阳极氧化黑色，交期希望 15 天内。另外报价要含税到上海港，麻烦发一下材质证明和盐雾测试报告。</textarea>
+                <div class="action-row">
+                  <button type="button" class="btn" id="mktRun">分析并结构化</button>
+                  <button type="button" class="btn ghost" id="mktSample">换一个示例</button>
+                </div>
+              </div>
+              <div class="pane-side-block" style="background:var(--surface)">
+                <div class="pane-heading" style="margin-bottom:8px">结构化结果</div>
+                <div id="mktResult" style="font-size:12.5px;color:var(--muted)">点击「分析并结构化」后展示</div>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
-    </div>
 
-    <div class="card">
-      <h2>② 专利交底书初稿 <span class="tag">技术文档</span></h2>
-      <div class="desc">把零散实验记录整理为交底书草稿（技术领域、问题、方案、效果、实施例与规避建议），缺失信息标注「待研发补充」。</div>
-      <label>实验记录</label>
-      <textarea id="patInput" style="min-height:100px">目标：降低 6061 挤压型材淬火后变形量。试验 1：淬火水温 20℃、转移 12s，变形 0.35mm。试验 2：水温 30℃、转移 12s，变形 0.22mm。试验 3：水温 30℃、转移 8s，变形 0.15mm。试验 4：水温 35℃、转移 8s，变形 0.28mm 且硬度下降 6HB。结论：水温 30℃ 配合 8s 内转移，变形最小且硬度合格。</textarea>
-      <div style="margin-top:10px">
-        <button class="btn" id="patRun">生成交底书初稿</button>
-        <button class="btn stop" id="patStop" style="display:none">停止</button>
-      </div>
-      <div class="report" id="patOut" style="margin-top:10px">点击「生成交底书初稿」后输出</div>
-    </div>
-  </section>
-
-  <section class="tabs" id="tab-eval">
-    <div class="card">
-      <h2>① 预测性维护模型离线评估 <span class="tag">Python · scikit-learn</span></h2>
-      <div class="desc" id="phmMeta">加载中…</div>
-      <div id="phmClsTable"></div>
-      <div id="phmRegTable" style="margin-top:16px"></div>
-      <div id="phmFi" style="margin-top:14px"></div>
-      <div class="note" style="margin-top:14px" id="phmNote"></div>
-    </div>
-
-    <div class="card">
-      <h2>② RAG 检索评估 <span class="tag">Hit@K / MRR</span></h2>
-      <div class="desc" id="ragMeta">加载中…</div>
-      <div class="metrics" id="ragMetrics"></div>
-      <div id="ragMisses"></div>
-    </div>
-
-    <div class="card">
-      <h2>③ Prompt A/B 实验 <span class="tag">LLM-as-Judge</span></h2>
-      <div class="desc">固定 3 道题与同一检索上下文，对比无约束直答（V1）与引用/拒答约束（V2），由评审模型按三项指标打 1–5 分。</div>
-      <div class="steps" style="margin-bottom:12px">
-        <div>固定 3 道题与检索上下文，控制输入变量</div>
-        <div>V1 与 V2 分别生成回答并由评审提示词打分</div>
-        <div>汇总均分对比，可反复运行观察波动</div>
-      </div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <button class="btn" id="abRun">运行 A/B 实验（共 12 次调用）</button>
-        <button class="btn stop" id="abStop" style="display:none">停止</button>
-        <span class="hint" id="abProgress" style="margin:0"></span>
-      </div>
-      <div id="abResult" style="margin-top:14px"></div>
-    </div>
-
-    <div class="card">
-      <h2>④ 数据说明与局限</h2>
-      <div class="kv">
-        <div class="k">数据来源</div><div>PHM 时序为基于轴承退化机理的合成数据（指数磨损 + 工况波动 + 传感器噪声），实际落地需接入设备历史数据重训。</div>
-        <div class="k">防泄漏</div><div>按设备分组划分训练与测试集（GroupShuffle），避免同设备相邻窗口同时进入两侧。</div>
-        <div class="k">阈值选择</div><div>分类阈值只在训练集 GroupKFold 上寻优，测试集不参与调参。</div>
-        <div class="k">检索局限</div><div>当前仅 11 篇文档 / 20 条查询，BGE 向量检索已达 Hit@1 = 1.00，评测集偏小，后续需补充难负例与域外问题。</div>
-        <div class="k">限流保护</div><div>前端按钮互斥防连点，服务端 `/api/chat` 限制单 IP 频率并校验来源与输入长度。</div>
-      </div>
-    </div>
-  </section>
+        <div class="module">
+          <div class="module-head">
+            <div class="module-title">
+              <h2>多渠道文案生成</h2>
+              <span class="head-tab">文案生成</span>
+            </div>
+            <p class="module-desc">基于同一组产品卖点，按官网、朋友圈、客户邮件三种语境分别生成文案</p>
+          </div>
+          <div class="module-body">
+            <label for="copyInput">产品与卖点</label>
+            <textarea id="copyInput" style="min-height:84px">6061-T6 铝型材，抗拉强度≥310MPa，尺寸公差±0.1mm，通过 720h 中性盐雾测试，适用于光伏支架与自动化设备框架；自有挤压+热处理产线，15 天交期。</textarea>
+            <div class="action-row">
+              <button type="button" class="btn" id="copyRun">生成三渠道文案</button>
+              <button type="button" class="btn stop" id="copyStop" style="display:none">停止</button>
+            </div>
+            <div class="report" id="copyOut" style="margin-top:12px">点击「生成三渠道文案」后输出</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
 </div>
 
 <script type="module" src="assets/app.js"></script>
