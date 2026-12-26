@@ -1,5 +1,6 @@
 import { esc, renderMD, streamTo, parseJSONLoose } from './markdown.js';
 import { CHUNK_CONFIG, buildParentChildChunks, aggregateParentHits } from './chunker.js';
+import { isStaticDemoHost, streamDemoLLM } from './demo-llm.js';
 import {
   DIAG_WELCOME,
   DIAG_SYSTEM,
@@ -17,8 +18,16 @@ import {
 } from './prompts.js';
 
 const DATA_VERSION = 'v5';
+const STATIC_DEMO = isStaticDemoHost(window.location.hostname);
 const dataUrl = p => `${p}?v=${DATA_VERSION}`;
 const BUSY_BUTTONS = ['diagSend', 'qcGen', 'phmAI', 'mktRun', 'copyRun', 'ragSend', 'patRun', 'abRun'];
+
+if (STATIC_DEMO) {
+  const sub = document.querySelector('header .sub');
+  if (sub && !sub.textContent.includes('GitHub Pages 演示版')) {
+    sub.textContent += ' · GitHub Pages 演示版（本地 BGE 父子切块检索真实运行，问答采用静态演示响应）';
+  }
+}
 
 let busyCount = 0;
 
@@ -32,6 +41,9 @@ function setBusy(delta) {
 }
 
 async function streamLLM({ messages, onDelta, signal, jsonMode }) {
+  if (STATIC_DEMO) {
+    return streamDemoLLM({ messages, onDelta, signal, jsonMode });
+  }
   const res = await fetch('/api/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -46,7 +58,7 @@ async function streamLLM({ messages, onDelta, signal, jsonMode }) {
       throw new Error(data?.error || `请求失败（HTTP ${res.status}）`);
     }
     if (res.status === 404 || res.status === 405) {
-      throw new Error('接口不可用，请用 node dev-server.js 启动本地服务或部署到 EdgeOne Pages');
+      return streamDemoLLM({ messages, onDelta, signal, jsonMode });
     }
     throw new Error(`请求失败（HTTP ${res.status}）`);
   }
@@ -527,7 +539,7 @@ async function initEmbedder() {
     const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js');
     env.allowLocalModels = true;
     env.allowRemoteModels = false;
-    env.localModelPath = 'models/';
+    env.localModelPath = new URL('models/', window.location.href).pathname;
     if (status) status.textContent = '正在加载本地语义向量模型…';
     embedder = await pipeline('feature-extraction', 'bge-small-zh-v1.5', { dtype: 'q8' });
     const fp = kbFingerprint();

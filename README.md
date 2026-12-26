@@ -1,5 +1,7 @@
 # 轻量化 LLM 与本地 RAG 助手
 
+> **在线交互演示（永久可访问）**：<https://zyxzion.github.io/zyx/>（GitHub Pages 静态托管：浏览器本地 `bge-small-zh-v1.5` 父子切块向量检索与离线评估图表真实运行；大模型生成部分在无 `/api/chat` 代理时自动切换静态演示响应，接入 EdgeOne Pages 或本地 `node dev-server.js` 可启用实时流式生成。）
+
 面向制造场景的轻量级单页应用，包含生产、营销、研发三类常用工具，以及离线评估和 Prompt A/B 实验。后端仅保留一个 `/api/chat` 转发函数（腾讯云 EdgeOne Pages 边缘函数），API Key 仅保存在服务端环境变量中。
 
 ## 功能
@@ -21,10 +23,14 @@ public/
     style.css        # 样式
     markdown.js      # 轻量 Markdown 渲染（先转义后套白名单标签）与 SSE 流式节流
     chunker.js       # 父子切块（子块按句+重叠切分、长无标点滑窗兜底、父级聚合）
+    demo-llm.js      # GitHub Pages 静态演示兜底（无 /api/chat 代理时本地生成演示回复）
     prompts.js       # 场景提示词与示例数据
     app.js           # 交互逻辑、/api/chat 调用、本地向量检索与评估渲染
   data/              # 知识库与离线评估结果（kb.json / metrics.json / rag_eval.json）
   models/            # bge-small-zh-v1.5（q8 ONNX，22.9MB）
+docs/                # GitHub Pages 发布目录（由 scripts/sync-pages.mjs 从 public/ 同步生成）
+scripts/
+  sync-pages.mjs     # 同步 public/ -> docs/ 并生成 .nojekyll
 ml/
   train_phm.py       # 合成时序生成、按设备分组评估、GroupKFold 阈值寻优
   eval_rag.py        # 父子切块下关键词基线 vs BGE 向量检索评估
@@ -32,6 +38,7 @@ verify/
   render-test.js     # markdown 渲染与 XSS 断言（25 项）
   api-check.js       # edge-functions/api/chat.js 单元测试与可选线上健康检查
   chunker-test.js    # 父子切块、重叠与父级聚合单元测试
+  demo-llm-test.js   # 静态演示兜底全模式与 Abort 单元测试
 dev-server.js        # 零依赖本地开发服务（托管 public/ 并挂载 /api/chat）
 edgeone.json         # EdgeOne Pages 静态输出目录配置
 ```
@@ -52,9 +59,11 @@ node dev-server.js
 运行检查：
 
 ```bash
+npm run sync:pages
 npm run test:render
 npm run test:api
 npm run test:chunker
+npm run test:demo
 ```
 
 ## 部署到腾讯云 EdgeOne Pages

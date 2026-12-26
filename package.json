@@ -7,8 +7,10 @@
   },
   "scripts": {
     "dev": "node dev-server.js",
+    "sync:pages": "node scripts/sync-pages.mjs",
     "test:render": "node verify/render-test.js",
     "test:api": "node verify/api-check.js",
-    "test:chunker": "node verify/chunker-test.js"
+    "test:chunker": "node verify/chunker-test.js",
+    "test:demo": "node verify/demo-llm-test.js"
   }
 }
